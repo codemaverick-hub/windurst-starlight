@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windurst Starlight · Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --energy: .3; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #08120d; overflow: hidden; color: #eef0d6; font-family: "IBM Plex Mono", Consolas, monospace; }
+  body.idle { cursor: none; }
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  #layer { position: absolute; inset: -4%; width: 108%; height: 108%; animation: drift 38s ease-in-out infinite alternate; will-change: transform; backface-visibility: hidden; }
+  #bg, .bgv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .bgv { opacity: 0; transition: opacity var(--xf, .4s) linear; }
+  .bgv.live { opacity: 1; z-index: 2; } .bgv.prev { opacity: 1; z-index: 1; transition: none; }
+  .heat { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s; mix-blend-mode: soft-light;
+    background: radial-gradient(ellipse at 50% -15%, rgba(240,220,120,.75), rgba(120,200,120,.22) 45%, transparent 75%); }
+  body.metal .heat { opacity: calc(.35 + var(--energy) * .9); }
+  select { background: #1b2d22; color: #eef0d6; border: 1px solid #3f5e45; border-radius: 6px; padding: 5px 6px; font: inherit; flex: 1; }
+  body.vid #bg { display: none; } body:not(.vid) .bgv { display: none; }
+  @keyframes drift { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(-1.2%,-.8%,0) scale(1.045); } }
+  body.nodrift #layer { animation: none; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .grain { position: fixed; inset: -50%; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    animation: grain 1.2s steps(6) infinite; }
+  @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(3%,3%)} 100%{transform:translate(0,0)} }
+  .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(3,10,6,.7) 100%); }
+  .empty { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; color: #c4cfa3; }
+  .empty h2 { font-family: "Cinzel", Georgia, serif; font-size: 48px; letter-spacing: .06em; margin: 0 0 8px; color: #f6f1d2; }
+  .empty p { margin: 4px; }
+  body.hasbg .empty { display: none; }
+
+  .ui { transition: opacity .6s; }
+  body.idle .ui.autohide, body.hideui .ui.autohide { opacity: 0; pointer-events: none; }
+  body.edit .ui.autohide { opacity: 1 !important; pointer-events: auto !important; }
+  body.hideui .title, body.notitle .title { opacity: 0; }
+  .title { position: fixed; left: 4.2vw; bottom: 6.5vh; pointer-events: none; }
+  .title .eyebrow { font-size: clamp(10px,.85vw,16px); letter-spacing: .42em; color: #e9cf5c; text-transform: uppercase; }
+  .title h1 { margin: .15em 0 .05em; font-family: "Cinzel", Georgia, serif; font-weight: 700;
+    font-size: clamp(36px,5.4vw,108px); line-height: .9; letter-spacing: .04em; text-transform: uppercase; color: #f6f1d2;
+    text-shadow: 0 0 24px rgba(240,215,90,.35), 0 3px 0 #173222; }
+  .title .rule { width: 7.5vw; height: 3px; background: linear-gradient(90deg,#7fb85a,transparent); margin: .6em 0; }
+  .title .now { font-size: clamp(11px,.95vw,18px); color: #d3dcb4; letter-spacing: .06em; white-space: nowrap; }
+  .title .now b { color: #fbe58a; font-weight: 500; }
+  [contenteditable] { pointer-events: auto; outline: none; }
+  body.edit [contenteditable] { outline: 1px dashed rgba(232,162,90,.5); }
+
+  .panel { position: fixed; right: 2vw; bottom: 3vh; width: 330px; background: rgba(18,12,22,.84); border: 1px solid rgba(232,162,90,.35);
+    border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(6px); font-size: 12px; }
+  .panel h3 { margin: 4px 0 6px; font-size: 11px; letter-spacing: .2em; color: #e9cf5c; text-transform: uppercase; font-weight: 500; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  button, label.btn { background: #1b2d22; color: #eef0d6; border: 1px solid #3f5e45; border-radius: 6px; padding: 5px 9px; font: inherit; cursor: pointer; }
+  button:hover, label.btn:hover { border-color: #e9cf5c; }
+  button.on { background: #e9cf5c; color: #10200f; border-color: #e9cf5c; }
+  input[type=range] { flex: 1; accent-color: #e9cf5c; }
+  .hint { color: #97a57f; font-size: 11px; line-height: 1.5; }
+  ol { margin: 4px 0 0; padding-left: 20px; max-height: 110px; overflow: auto; color: #c4cfa3; }
+  li { cursor: pointer; } li.on { color: #fbe58a; } li.missing { opacity: .4; text-decoration: line-through; }
+  #marks { position: fixed; inset: 0; pointer-events: none; display: none; }
+  body.edit #marks { display: block; }
+  .mk { position: absolute; transform: translate(-50%,-50%); font-size: 11px; background: rgba(233,207,92,.9); color: #10200f; border-radius: 10px; padding: 1px 6px; white-space: nowrap; }
+  .rk { position: absolute; border: 1px dashed #8fc3ff; color: #8fc3ff; font-size: 11px; padding: 2px 4px; }
+  body.edit #stage { cursor: crosshair; }
+  .drop { position: fixed; inset: 0; display: none; place-items: center; background: rgba(6,14,10,.7); font-size: 22px; color: #fbe58a; pointer-events: none; }
+  body.dragging .drop { display: grid; }
+  /* Suno embedded player: shown when the album has no local MP3s. It is only ever faded out
+     (H / auto-hide), never removed, so the music keeps playing. */
+  #sunoBox { display: none; margin: 6px 0 2px; }
+  body.suno #sunoBox { display: block; }
+  #sunoFrame { width: 100%; height: 0; border: 0; border-radius: 8px; background: #14261c; display: block; transition: height .3s; }
+  body.sunoOn #sunoFrame { height: 120px; }
+  #sunoInfo { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  #autoNext { background: none; border: 0; padding: 0; color: #97a57f; font-size: 11px; text-decoration: underline dotted; }
+  body.suno #play:not(.playing) { background: #e9cf5c; color: #10200f; border-color: #e9cf5c; font-weight: 500; padding: 7px 18px; font-size: 14px;
+    animation: pulse 2.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(232,162,90,.25); } }
+  body.suno #vol, body.suno #volLabel { display: none; }
+</style>
+</head>
+<body class="nodrift">
+<div id="stage"><div id="layer"><img id="bg" alt=""><video class="bgv" muted playsinline preload="auto"></video><video class="bgv" muted playsinline preload="auto"></video></div><canvas id="fx"></canvas></div>
+<div class="heat"></div>
+<div class="grain"></div>
+<div class="vignette"></div>
+<div id="marks"></div>
+
+<div class="empty"><div>
+  <h2>Drop your Perih Vashai art here</h2>
+  <p>A still image (PNG/JPG), a looping video, or several clips at once (MP4/WebM), plus your music files.</p>
+  <p class="hint">Clips listed in clips.js load automatically.</p>
+  <p class="hint">Prompts for the art are in ART-PROMPTS.md</p>
+</div></div>
+
+<div class="ui title">
+  <div class="eyebrow" contenteditable spellcheck="false">Lofi from the Star Tree · vol. 1</div>
+  <h1 contenteditable spellcheck="false">Windurst<br>Starlight</h1>
+  <div class="rule"></div>
+  <div class="now" id="now">♪ <b>drop your tracks in</b> — H hides the controls</div>
+</div>
+
+<div class="ui autohide panel">
+  <h3>Music</h3>
+  <div class="row"><span>Album</span><select id="album"></select></div>
+  <div class="row">
+    <button id="prev">⏮</button><button id="play">▶ Play</button><button id="next">⏭</button>
+    <label class="btn">＋ Files<input id="files" type="file" accept="audio/*,image/*,video/*" multiple hidden></label>
+  </div>
+  <div id="sunoBox">
+    <iframe id="sunoFrame" title="Suno player" allow="autoplay; encrypted-media"></iframe>
+    <div id="sunoInfo"><span class="hint" id="sunoHint">Streams from Suno · press ▶ Play</span><button id="autoNext" title="Click to pause or resume auto-advance"></button></div>
+  </div>
+  <div class="row"><span id="volLabel">Vol</span><input id="vol" type="range" min="0" max="1" step=".01" value=".85"><label><input id="shuffle" type="checkbox"> Shuffle</label></div>
+  <ol id="list"></ol>
+  <h3 style="margin-top:12px">Effects <span class="hint">(E to place)</span></h3>
+  <div class="row" id="tools">
+    <button data-t="steam">♨ Steam</button><button data-t="flame">🕯 Flame</button><button data-t="glow">☀ Glow</button>
+    <button data-t="rain">☔ Rain (drag)</button><button data-t="erase">✕ Erase</button>
+  </div>
+  <div class="row"><span style="width:52px">Dust</span><input id="dust" type="range" min="0" max="160" value="60"></div>
+  <div class="row"><span style="width:52px">Fireflies</span><input id="embers" type="range" min="0" max="120" value="20"></div>
+  <div class="row"><span style="width:52px">Snow</span><input id="snow" type="range" min="0" max="300" value="0"></div>
+  <div class="row"><label><input id="drift" type="checkbox"> Camera drift</label></div>
+  <div class="row"><label><input id="titleOn" type="checkbox" checked> Title card</label><button id="exp">Save layout</button><label class="btn">Load<input id="imp" type="file" accept=".json" hidden></label><button id="clr">Clear</button></div>
+  <div class="hint">Effects are saved per image. Click the title text to edit it.<br>H hide all · F fullscreen · Space play · E edit effects</div>
+</div>
+<div class="drop">Drop art or tracks ♪</div>
+<audio id="audio"></audio>
+<script src="tracks.js"></script>
+<script src="clips.js"></script>
+<script src="effects.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const stage = $("stage"), bg = $("bg"), cv = $("fx"), g = cv.getContext("2d");
+  let W = 0, H = 0, dpr = 1, media = null, mediaKey = "default", energy = .3, metal = false;
+  let fx = { emit: [], rain: [] };           // positions stored as 0..1 of the stage
+  const settings = { dust: 60, embers: 20, snow: 0 };
+
+  // ---------- media: a still image, or a sequence of video clips ----------
+  // Two stacked <video> elements take turns: the hidden one preloads the next
+  // clip, and is only shown once it is actually playing, so there's no black flash.
+  const vids = [...document.querySelectorAll(".bgv")];
+  let queue = [], qi = 0, live = 0;            // queue = flat list of clip URLs, played in a loop
+  // XF = crossfade seconds between clips (clips.js can set window.CLIP_XFADE; 0 = hard cut).
+  // The next clip starts XF seconds before the current one ends and fades in on top,
+  // which hides any small mismatch where Kling's end frame drifts from the next start frame.
+  const XF = Math.max(0, +(window.CLIP_XFADE ?? .4));
+  document.documentElement.style.setProperty("--xf", XF + "s");
+  const flatten = seq => seq.flatMap(c => Array(Math.max(1, c.repeat | 0)).fill(c.src));
+  function cue(v, i) { v.src = queue[i % queue.length]; v.load(); }
+  let swapping = false;
+  function advance() {
+    if (!queue.length || swapping) return;
+    swapping = true;
+    const cur = vids[live], nx = vids[1 - live];
+    qi = (qi + 1) % queue.length;
+    const show = () => {
+      cur.classList.replace("live", "prev"); nx.classList.add("live"); live = 1 - live;
+      setTimeout(() => { cur.classList.remove("prev"); cur.pause(); cue(cur, qi + 1); swapping = false; }, XF * 1000 + 60);
+    };
+    nx.currentTime = 0;
+    nx.play().then(show, show);              // swap only once the next clip is rolling
+  }
+  // Start the next clip XF before the end (checked every animation frame); "ended" is the fallback.
+  function clipTick() { const v = vids[live]; if (queue.length && XF && v.duration && !v.paused && v.currentTime >= v.duration - XF) advance(); }
+  vids.forEach(v => v.addEventListener("ended", () => { if (v === vids[live]) advance(); }));
+  vids.forEach(v => v.addEventListener("timeupdate", () => { if (v === vids[live]) clipTick(); }));
+  // A clip listed in clips.js but not made yet: drop it from the loop instead of stalling.
+  vids.forEach(v => v.addEventListener("error", () => {
+    const bad = v.getAttribute("src"); if (!bad || queue.every(s => s === bad)) return;
+    console.warn("studio: skipping missing clip", bad);
+    queue = queue.filter(s => s !== bad); qi = qi % queue.length;
+    if (v === vids[live]) { cue(v, qi); v.play().catch(() => {}); cue(vids[1 - live], qi + 1); }
+    else cue(v, qi + 1);
+  }));
+  function setSequence(seq, key) {
+    queue = flatten(seq); qi = 0; live = 0; swapping = false; if (!queue.length) return;
+    vids.forEach(v => v.classList.remove("live", "prev"));
+    cue(vids[0], 0); vids[0].classList.add("live"); vids[0].play().catch(() => {});
+    cue(vids[1], 1);
+    media = vids[0]; document.body.classList.add("hasbg", "vid"); mediaKey = "wn-fx:" + key; load();
+  }
+  // Dropped clips: name them like the clips.js files (a-to-b, pose-b, b-to-a) to get
+  // the A → B → A pattern; otherwise they play in file-name order.
+  function sequenceFromFiles(files) {
+    const role = n => /a[-_ ]?to[-_ ]?b/i.test(n) ? "AB" : /b[-_ ]?to[-_ ]?a/i.test(n) ? "BA" : /pose[-_ ]?b|b[-_ ]?loop/i.test(n) ? "B" : "A";
+    const by = {}; files.forEach(f => (by[role(f.name)] = by[role(f.name)] || f));
+    const src = f => URL.createObjectURL(f);
+    if (files.length > 1 && by.AB && by.BA) {
+      const seq = [{ src: src(by.A || by.BA), repeat: by.A ? 4 : 0 }, { src: src(by.AB), repeat: 1 }];
+      if (by.B) seq.push({ src: src(by.B), repeat: 2 });
+      seq.push({ src: src(by.BA), repeat: 1 });
+      return by.A ? seq : seq.slice(1);
+    }
+    return files.sort((a, b) => a.name.localeCompare(b.name)).map(f => ({ src: src(f), repeat: 1 }));
+  }
+  function setMedia(file) {
+    vids.forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); }); queue = [];
+    document.body.classList.remove("vid");
+    bg.src = URL.createObjectURL(file); media = bg;
+    document.body.classList.add("hasbg"); mediaKey = "wn-fx:" + file.name; load();
+  }
+
+  // ---------- layout persistence ----------
+  // usingDefault = no saved layout for this media, so effects.js (window.DEFAULT_FX) is shown.
+  // Any edit saves a per-image layout, which then wins.
+  let usingDefault = false;
+  const save = cleared => { usingDefault = false; try { localStorage.setItem(mediaKey, JSON.stringify({ fx, settings, ...(cleared === true ? { cleared } : {}) })); } catch {} };
+  // DEFAULT_FX positions are fractions of the art; the art fills #layer (108% of the stage,
+  // offset -4%) with object-fit: cover. Convert to stage fractions for the current window size.
+  function defaultLayout() {
+    const D = window.DEFAULT_FX; if (!D || !D.match.test(mediaKey)) return null;
+    const sw = stage.clientWidth || 1, sh = stage.clientHeight || 1, lw = sw * 1.08, lh = sh * 1.08;
+    const a = (media && (media.videoWidth / media.videoHeight || media.naturalWidth / media.naturalHeight)) || D.aspect;
+    const k = Math.max(lw / a, lh), iw = k * a, ih = k;            // drawn art size
+    const ox = -.04 * sw + (lw - iw) / 2, oy = -.04 * sh + (lh - ih) / 2;
+    const X = x => (ox + x * iw) / sw, Y = y => (oy + y * ih) / sh;
+    return {
+      fx: { emit: D.fx.emit.map(p => ({ ...p, x: X(p.x), y: Y(p.y) })),
+            rain: D.fx.rain.map(r => ({ ...r, x: X(r.x), y: Y(r.y), w: r.w * iw / sw, h: r.h * ih / sh })) },
+      settings: { ...D.settings, ...(metal && D.metal ? D.metal.settings : {}) },
+    };
+  }
+  function load() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(mediaKey)); } catch {}
+    // An empty layout with the old slider values was saved by earlier versions without any
+    // real edit: treat it as "never edited". A deliberate Clear is saved with cleared: true.
+    if (d && !d.cleared && !d.fx.emit.length && !d.fx.rain.length && d.settings.dust == 60 && d.settings.embers == 20 && !+d.settings.snow) d = null;
+    usingDefault = !d; if (!d) d = defaultLayout();
+    if (d) { fx = d.fx; Object.assign(settings, d.settings); } else fx = { emit: [], rain: [] };
+    ["dust", "embers", "snow"].forEach(k => $(k).value = settings[k]); rebuild(); drawMarks();
+  }
+  // Defaults follow the window size, and swap to the hotter preset for metal albums.
+  addEventListener("resize", () => { if (usingDefault) load(); });
+  vids.forEach(v => v.addEventListener("loadedmetadata", () => { if (usingDefault && v === media) load(); }));
+  $("exp").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ fx, settings }, null, 1)], { type: "application/json" })); a.download = "effects-layout.json"; a.click(); };
+  $("imp").onchange = async e => { const d = JSON.parse(await e.target.files[0].text()); fx = d.fx; Object.assign(settings, d.settings); save(); load(); };
+  $("clr").onclick = () => { fx = { emit: [], rain: [] }; save(true); rebuild(); drawMarks(); };
+
+  // ---------- edit mode ----------
+  let tool = null, dragStart = null;
+  document.querySelectorAll("#tools button").forEach(b => b.onclick = () => {
+    tool = tool === b.dataset.t ? null : b.dataset.t;
+    document.querySelectorAll("#tools button").forEach(x => x.classList.toggle("on", x.dataset.t === tool));
+    document.body.classList.toggle("edit", !!tool); drawMarks();
+  });
+  const rel = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  stage.addEventListener("mousedown", e => {
+    if (!tool) return; const [x, y] = rel(e);
+    if (tool === "rain") { dragStart = [x, y]; return; }
+    if (tool === "erase") {
+      fx.emit = fx.emit.filter(p => Math.hypot(p.x - x, p.y - y) > .03);
+      fx.rain = fx.rain.filter(r => !(x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h));
+    } else fx.emit.push({ t: tool, x, y, s: tool === "glow" ? 1.6 : 1 });
+    save(); drawMarks();
+  });
+  stage.addEventListener("mouseup", e => {
+    if (tool !== "rain" || !dragStart) return; const [x, y] = rel(e), [a, b] = dragStart; dragStart = null;
+    const r = { x: Math.min(a, x), y: Math.min(b, y), w: Math.abs(x - a), h: Math.abs(y - b) };
+    if (r.w > .02 && r.h > .02) { fx.rain.push(r); rebuild(); save(); drawMarks(); }
+  });
+  function drawMarks() {
+    const m = $("marks"); m.innerHTML = "";
+    const label = { steam: "♨ steam", flame: "🕯 flame", glow: "☀ glow" };
+    fx.emit.forEach(p => { const d = document.createElement("div"); d.className = "mk"; d.style.left = p.x * 100 + "%"; d.style.top = p.y * 100 + "%"; d.textContent = label[p.t]; m.appendChild(d); });
+    fx.rain.forEach(r => { const d = document.createElement("div"); d.className = "rk"; Object.assign(d.style, { left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%" }); d.textContent = "☔ rain"; m.appendChild(d); });
+  }
+
+  // ---------- particles ----------
+  let dust = [], embers = [], snow = [], drops = [], steam = [];
+  const R = Math.random;
+  const mkDust = () => ({ x: R(), y: R(), vx: (R() - .5) * .00008, vy: (R() - .5) * .00006, r: R() * 1.6 + .4, a: R() * .5 + .15, ph: R() * 6.3 });
+  const mkEmber = (y) => ({ x: R() * .9, y: y ?? 1.02, vx: R() * .0004 + .0001, vy: -(R() * .0008 + .0003), r: R() * 1.6 + .6, life: 0, max: 400 + R() * 500, h: 62 + R() * 30, ph: R() * 6.3 });
+  const mkSnow = (y) => ({ x: R(), y: y ?? -.02, vy: R() * .0009 + .0004, r: R() * 2 + .6, ph: R() * 6.3, a: R() * .5 + .4 });
+  const mkDrop = (r) => ({ r, x: R(), y: R(), v: R() * .5 + .5, len: R() * .5 + .3, beads: R() < .25 });
+  function rebuild() {
+    const fit = (arr, n, mk, ...a) => { while (arr.length < n) arr.push(mk(...a)); arr.length = n; };
+    fit(dust, +settings.dust, mkDust); fit(embers, +settings.embers + (metal ? 80 : 0), () => mkEmber(R()));   // folk albums: more fireflies
+    fit(snow, +settings.snow, () => mkSnow(R()));
+    drops = []; fx.rain.forEach(r => { const n = (Math.round(r.w * r.h * 2200) + 20) * (r.d ?? 1); for (let i = 0; i < n; i++) drops.push(mkDrop(r)); });
+  }
+  ["dust", "embers", "snow"].forEach(k => $(k).oninput = e => { settings[k] = +e.target.value; rebuild(); save(); });
+  $("drift").onchange = e => document.body.classList.toggle("nodrift", !e.target.checked);
+  $("titleOn").onchange = e => document.body.classList.toggle("notitle", !e.target.checked);
+
+  const fit = () => { dpr = devicePixelRatio || 1; W = cv.width = stage.clientWidth * dpr; H = cv.height = stage.clientHeight * dpr; };
+  addEventListener("resize", fit); fit();
+
+  function frame(now) {
+    const t = now / 1000;
+    clipTick();
+    if (analyser && !audio.paused) { analyser.getByteFrequencyData(data); let s = 0; for (let i = 1; i < 14; i++) s += data[i]; energy = energy * .8 + s / (13 * 255) * .2; }
+    else energy = .28 + Math.sin(t * 2.2) * .04;
+    if (metal) document.documentElement.style.setProperty("--energy", energy.toFixed(3));
+    g.clearRect(0, 0, W, H);
+    const u = Math.min(W, H) / 1000;   // size unit
+
+    // glows + flames (additive)
+    g.globalCompositeOperation = "lighter";
+    for (const p of fx.emit) {
+      if (p.t === "steam") continue;
+      const x = p.x * W, y = p.y * H;
+      let k;
+      if (p.t === "flame") k = .55 + Math.sin(t * 13 + p.x * 50) * .08 + Math.sin(t * 7.3) * .07 + (R() < .03 ? -.15 : 0) + energy * .2;
+      else k = .45 + Math.sin(t * .9 + p.y * 9) * .06 + energy * .35;
+      k *= (p.a ?? 1) * (metal && window.DEFAULT_FX?.metal ? DEFAULT_FX.metal.glow : 1);
+      const rad = (p.t === "flame" ? 60 : 180) * u * p.s;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, `rgba(255,${p.t === "flame" ? 190 : 170},110,${.55 * k})`); gr.addColorStop(.4, `rgba(255,140,60,${.22 * k})`); gr.addColorStop(1, "rgba(255,120,40,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 6.283); g.fill();
+    }
+    // embers
+    for (const p of embers) {
+      p.life++; p.x += p.vx + Math.sin(t * 1.3 + p.ph) * .0002; p.y += p.vy * (1 + energy);
+      const a = Math.min(1, p.life / 60) * Math.max(0, 1 - p.life / p.max);
+      g.fillStyle = `hsla(${p.h},100%,65%,${a * .8})`; g.beginPath(); g.arc(p.x * W, p.y * H, p.r * dpr, 0, 6.283); g.fill();
+      if (p.life > p.max || p.y < -.02) Object.assign(p, mkEmber());
+    }
+    // dust motes
+    for (const p of dust) {
+      p.x = (p.x + p.vx + 1) % 1; p.y = (p.y + p.vy + 1) % 1;
+      const a = p.a * (.6 + .4 * Math.sin(t * .8 + p.ph));
+      g.fillStyle = `rgba(255,230,190,${a})`; g.beginPath(); g.arc(p.x * W, p.y * H, p.r * dpr, 0, 6.283); g.fill();
+    }
+    g.globalCompositeOperation = "source-over";
+    // snow
+    for (const p of snow) {
+      p.y += p.vy; const x = (p.x + Math.sin(t * .7 + p.ph) * .01) * W;
+      g.fillStyle = `rgba(255,255,255,${p.a})`; g.beginPath(); g.arc(x, p.y * H, p.r * dpr, 0, 6.283); g.fill();
+      if (p.y > 1.02) Object.assign(p, mkSnow());
+    }
+    // steam
+    for (const p of fx.emit) if (p.t === "steam" && R() < .35) steam.push({ x: p.x, y: p.y, life: 0, max: 160 + R() * 80, vx: (R() - .5) * .0002, ph: R() * 6.3, s: p.s, a: p.a ?? 1 });
+    steam = steam.filter(s => s.life < s.max);
+    for (const s of steam) {
+      s.life++; const k = s.life / s.max;
+      const x = (s.x + s.vx * s.life + Math.sin(s.life * .05 + s.ph) * .006) * W, y = (s.y - k * .09) * H, rad = (6 + k * 26) * u * s.s;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, `rgba(240,232,220,${.16 * s.a * Math.sin(k * Math.PI)})`); gr.addColorStop(1, "rgba(240,232,220,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 6.283); g.fill();
+    }
+    // rain on glass (clipped to each window box)
+    for (const r of fx.rain) {
+      g.save(); g.beginPath(); g.rect(r.x * W, r.y * H, r.w * W, r.h * H); g.clip();
+      const ra = Math.min(1, r.d ?? 1);
+      g.strokeStyle = `rgba(200,215,240,${.28 * ra})`; g.lineWidth = 1 * dpr;
+      for (const d of drops) if (d.r === r) {
+        d.y += .012 * d.v; if (d.y > 1.05) { d.y = -.1; d.x = R(); }
+        const x = (r.x + d.x * r.w) * W, y = (r.y + d.y * r.h) * H, l = d.len * 18 * u;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x - l * .12, y + l); g.stroke();
+        if (d.beads) { g.fillStyle = `rgba(220,230,255,${.35 * ra})`; g.beginPath(); g.arc(x, y + l, 1.4 * dpr, 0, 6.283); g.fill(); }
+      }
+      g.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- audio ----------
+  const audio = $("audio"); let ctx, analyser, data, playlist = [], cur = -1;
+  function graph() { if (ctx) return; ctx = new AudioContext(); const s = ctx.createMediaElementSource(audio); analyser = ctx.createAnalyser(); analyser.fftSize = 512; s.connect(analyser); analyser.connect(ctx.destination); data = new Uint8Array(analyser.frequencyBinCount); }
+  const nameOf = s => decodeURIComponent(s.split("/").pop()).replace(/\.[a-z0-9]+$/i, "").replace(/^\d+\s*[-.]?\s+/, "").replace(/[_]+/g, " ");
+  function list() { $("list").innerHTML = ""; playlist.forEach((tr, i) => { const li = document.createElement("li"); li.textContent = tr.name; li.className = (i === cur ? "on" : "") + (tr.missing ? " missing" : ""); if (tr.missing) li.title = "File not found: " + tr.src; li.onclick = () => play(i); $("list").appendChild(li); }); }
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  function play(i) { if (!playlist.length) return; if (suno) return sunoPlay(i); graph(); ctx.resume(); cur = (i + playlist.length) % playlist.length; audio.src = playlist[cur].src; audio.play().catch(() => {}); $("now").innerHTML = `♪ now playing — <b>${esc(playlist[cur].name)}</b>`; list(); }
+  const nxt = () => $("shuffle").checked && playlist.length > 1 ? (cur + 1 + Math.floor(R() * (playlist.length - 1))) % playlist.length : cur + 1;
+  // A track listed in tracks.js but not downloaded yet: mark it and move on (stop if none exist).
+  let misses = 0;
+  audio.onerror = () => {
+    if (cur < 0 || !audio.getAttribute("src")) return;
+    playlist[cur].missing = true; list();
+    if (++misses >= playlist.length) { misses = 0; $("now").innerHTML = `♪ <b>no audio files found yet</b> — add them to tracks/${esc(albumName || "")}/ or drop MP3s here`; return; }
+    play(cur + 1);
+  };
+  audio.onplaying = () => { misses = 0; if (playlist[cur]) playlist[cur].missing = false; };
+  audio.onended = () => play(nxt()); audio.onplay = () => $("play").textContent = "⏸ Pause"; audio.onpause = () => $("play").textContent = "▶ Play";
+
+  // ---------- Suno embedded player (tracks.js → window.SUNO) ----------
+  // Used when the album has no local MP3s. Works for visitors who aren't signed in to Suno
+  // (checked 2026-11-29 in a signed-out browser, private songs included). The studio's own ▶ Play / ⏮ ⏭ / track list load
+  // https://suno.com/embed/<id>?autoplay=true into the iframe. The embed has no API and posts
+  // no "song ended" message, so auto-advance runs on a timer from each song's length (sec).
+  // Clicking inside the Suno player (e.g. its own pause button) holds the timer; clicking
+  // again resumes it. The "next in" link under the player toggles it by hand too.
+  let suno = null, sunoPlaying = false, sunoLeft = 0, held = false, loading = false;
+  const sf = $("sunoFrame");
+  const mmss = s => Math.floor(s / 60) + ":" + String(Math.max(0, Math.floor(s % 60))).padStart(2, "0");
+  function sunoUI() {
+    $("play").textContent = sunoPlaying ? "■ Stop" : "▶ Play";
+    $("play").classList.toggle("playing", sunoPlaying);
+    $("autoNext").textContent = !sunoPlaying ? "" : held ? "auto-next paused · resume" : loading ? "loading…" : "next in " + mmss(sunoLeft);
+  }
+  function sunoPlay(i) {
+    cur = (i + playlist.length) % playlist.length; const tr = playlist[cur];
+    sf.src = `https://suno.com/embed/${tr.id}?autoplay=true`;
+    document.body.classList.add("sunoOn");
+    // The countdown starts when the embed has loaded (that can take many seconds), plus a little buffer.
+    sunoPlaying = true; held = false; loading = true; sunoLeft = tr.sec + 4;
+    $("now").innerHTML = `♪ now playing — <b>${esc(tr.name)}</b>`; list(); sunoUI();
+  }
+  function sunoStop() {   // the embed can't be paused from outside: reload it without autoplay
+    if (!suno) return; sunoPlaying = false;
+    if (cur >= 0) sf.src = `https://suno.com/embed/${playlist[cur].id}`;
+    sunoUI();
+  }
+  function enterSuno(list_) {
+    suno = list_; playlist = list_.map(s => ({ name: s.title, id: s.id, sec: s.sec || 180 }));
+    document.body.classList.add("suno"); sunoUI();
+  }
+  function exitSuno() {
+    suno = null; sunoPlaying = false; sf.removeAttribute("src");
+    document.body.classList.remove("suno", "sunoOn"); $("play").classList.remove("playing"); $("play").textContent = "▶ Play"; $("autoNext").textContent = "";
+  }
+  setInterval(() => {
+    if (!suno || !sunoPlaying) return;
+    if (!held && !loading && --sunoLeft <= 0) return play(nxt());
+    sunoUI();
+  }, 1000);
+  sf.addEventListener("load", () => { if (sf.getAttribute("src")) setTimeout(() => { loading = false; sunoUI(); }, 1500); });
+  $("autoNext").onclick = () => { held = !held; sunoUI(); };
+  // A click inside the cross-origin player moves focus into the iframe: treat it as play/pause.
+  // Focus is handed back to the page a moment later (after the click lands in the player),
+  // so H, F and Space keep working.
+  addEventListener("blur", () => setTimeout(() => {
+    if (document.activeElement !== sf || !sunoPlaying) return;
+    held = !held; sunoUI();
+    setTimeout(() => { if (document.activeElement === sf) { sf.blur(); window.focus(); } }, 600);
+  }, 0));
+  // In case Suno ever posts a "song ended" message, advance on it right away.
+  addEventListener("message", e => {
+    if (!suno || !/(^|\.)suno\.com$/.test(new URL(e.origin).hostname) || !e.data || typeof e.data !== "object") return;
+    const ev = e.data.type || e.data.event || e.data.action;
+    if (typeof ev === "string" && /^(ended|end|song-?ended|track-?ended|finish(ed)?)$/i.test(ev)) play(nxt());
+  });
+  // Local MP3s win: if any file of the album exists on the server, use the files instead of Suno.
+  async function hasLocal(name, files) {
+    const r = await Promise.all(files.map(f => fetch(`tracks/${name}/${f}`, { method: "HEAD" }).then(x => x.ok, () => false)));
+    return r.some(Boolean);
+  }
+
+  // ---------- albums (tracks.js → window.ALBUMS) ----------
+  let albumName = "";
+  const titles = {
+    lofi:  { eyebrow: "Lofi from the Star Tree", h1: "Windurst<br>Starlight" },
+    metal: { eyebrow: "Acoustic tales from the Woods", h1: "Windurst<br>Starwood" },
+  };
+  function setAlbum(name, autoplay) {
+    albumName = name; const files = (window.ALBUMS || {})[name];
+    if (files) playlist = files.map(f => ({ src: `tracks/${name}/${f}`, name: nameOf(f) }));
+    else playlist = (window.TRACKS || []).map(s => ({ src: s, name: nameOf(s) }));
+    cur = -1; misses = 0; audio.pause(); audio.removeAttribute("src");
+    exitSuno();
+    const S = (window.SUNO || {})[name];
+    if (S && files) {
+      enterSuno(S);
+      hasLocal(name, files).then(local => {
+        if (!local || albumName !== name || !suno) return;
+        const was = sunoPlaying; exitSuno(); cur = -1;
+        playlist = files.map(f => ({ src: `tracks/${name}/${f}`, name: nameOf(f) }));
+        $("now").innerHTML = `♪ <b>${esc(name)}</b> — local files · press Space to play`; list(); if (was) play(0);
+      });
+    }
+    metal = /folk|starwood/i.test(name); document.body.classList.toggle("metal", metal);   // "metal" = the second album type (here: Starwood Folk)
+    if (usingDefault) load(); else rebuild();   // default effects: switch to the hotter metal preset
+    const side = (name.match(/\(([^)]+)\)/) || [])[1];
+    const tt = titles[metal ? "metal" : "lofi"];
+    document.querySelector(".title .eyebrow").textContent = tt.eyebrow + (side ? " · " + side : "");
+    document.querySelector(".title h1").innerHTML = tt.h1;
+    document.title = name + " · Studio";
+    $("now").innerHTML = suno ? `♪ <b>${esc(name)}</b> — press ▶ Play (streams from Suno)` : `♪ <b>${esc(name)}</b> — press Space to play`;
+    try { localStorage.setItem("wn-album", name); } catch {}
+    list(); if (autoplay) play(0);
+  }
+  const albumNames = Object.keys(window.ALBUMS || {});
+  if ((window.TRACKS || []).length || !albumNames.length) albumNames.push("Loose tracks");
+  albumNames.forEach(n => $("album").add(new Option(n, n)));
+  $("album").onchange = e => setAlbum(e.target.value, !audio.paused || sunoPlaying);
+  $("play").onclick = () => {
+    if (suno) return sunoPlaying ? sunoStop() : sunoPlay(cur < 0 ? 0 : cur);
+    if (cur < 0) return play(0); graph(); ctx.resume(); audio.paused ? audio.play() : audio.pause(); };
+  $("next").onclick = () => play(nxt()); $("prev").onclick = () => play(cur - 1);
+  $("vol").oninput = e => audio.volume = e.target.value; audio.volume = .85;
+  { let saved; try { saved = localStorage.getItem("wn-album"); } catch {}
+    const first = albumNames.includes(saved) ? saved : albumNames[0]; $("album").value = first; setAlbum(first, false); }
+
+  function take(files) {
+    const clips = [...files].filter(f => f.type.startsWith("video") || /\.(mp4|webm|mov)$/i.test(f.name));
+    if (clips.length) setSequence(sequenceFromFiles(clips), clips.map(f => f.name).sort()[0]);
+    for (const f of files) {
+      if (clips.includes(f)) continue;
+      if (f.type.startsWith("image")) setMedia(f);
+      else if (suno && (f.type.startsWith("audio") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(f.name))) { exitSuno(); cur = -1; playlist = []; take([f]); }   // dropped MP3s replace the Suno stream
+      else if (f.type.startsWith("audio") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(f.name)) playlist.push({ src: URL.createObjectURL(f), name: nameOf(f.name) });
+    }
+    list();
+  }
+  $("files").onchange = e => take(e.target.files);
+  addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dragging"); });
+  addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+  addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("dragging"); take(e.dataTransfer.files); });
+
+  let idle; const wake = () => { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 3000); };
+  // Taps and clicks wake the controls too (phones send no mouse movement).
+  ["mousemove", "pointerdown", "touchstart", "keydown"].forEach(ev => addEventListener(ev, wake, { passive: true })); wake();
+  addEventListener("keydown", e => {
+    if (e.target.isContentEditable) return;
+    const k = e.key.toLowerCase();
+    if (k === "h") document.body.classList.toggle("hideui");
+    else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    else if (k === "e") { const on = document.body.classList.toggle("edit"); if (!on) { tool = null; document.querySelectorAll("#tools button").forEach(x => x.classList.remove("on")); } drawMarks(); }
+    else if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  });
+
+  load(); requestAnimationFrame(frame);
+  if (window.CLIPS && CLIPS.length) setSequence(CLIPS, nameOf(CLIPS[0].src));
+})();
+</script>
+</body>
+</html>

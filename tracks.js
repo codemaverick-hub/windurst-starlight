@@ -1,0 +1,108 @@
+// Albums for studio.html. Pick one from the "Album" menu on the page.
+// Local files (optional): tracks/<album>/<NN Title>.mp3. Missing files are skipped.
+// Order = the order the songs were made (track 1 first). Side A = take 1, Side B = take 2.
+window.ALBUMS = {
+  "Windurst Starlight (Side A)": [
+    "01 Full Moon Fountain at Midnight.mp3",
+    "02 Rain on the Mithra Groves.mp3",
+    "03 Star Tree Lullaby.mp3",
+    "04 Dhalmel Farm at Dusk.mp3",
+    "05 Cardian Clockwork Nap.mp3",
+    "06 The Old Huntress's Bow.mp3",
+    "07 Windmills of the Waters.mp3",
+    "08 Tarutaru Tea Hour.mp3",
+    "09 Mana Fireflies.mp3",
+    "10 Heavens Tower Lights.mp3",
+  ],
+  "Windurst Starlight (Side B)": [
+    "01 Full Moon Fountain at Midnight.mp3",
+    "02 Rain on the Mithra Groves.mp3",
+    "03 Star Tree Lullaby.mp3",
+    "04 Dhalmel Farm at Dusk.mp3",
+    "05 Cardian Clockwork Nap.mp3",
+    "06 The Old Huntress's Bow.mp3",
+    "07 Windmills of the Waters.mp3",
+    "08 Tarutaru Tea Hour.mp3",
+    "09 Mana Fireflies.mp3",
+    "10 Heavens Tower Lights.mp3",
+  ],
+  "Windurst Starwood Folk (Side A)": [
+    "01 Song of the Star Sibyl.mp3",
+    "02 Mithran Hunt at Dawn.mp3",
+    "03 Sarutabaruta Breeze.mp3",
+    "04 Minstrels of Port Windurst.mp3",
+    "05 Rhinostery Reverie.mp3",
+    "06 Crystal War Memorial.mp3",
+    "07 Tahrongi Canyon Caravan.mp3",
+    "08 Lakeside at Windurst Walls.mp3",
+    "09 Ranger's Oath.mp3",
+    "10 Starfall Waltz.mp3",
+  ],
+  "Windurst Starwood Folk (Side B)": [
+    "01 Song of the Star Sibyl.mp3",
+    "02 Mithran Hunt at Dawn.mp3",
+    "03 Sarutabaruta Breeze.mp3",
+    "04 Minstrels of Port Windurst.mp3",
+    "05 Rhinostery Reverie.mp3",
+    "06 Crystal War Memorial.mp3",
+    "07 Tahrongi Canyon Caravan.mp3",
+    "08 Lakeside at Windurst Walls.mp3",
+    "09 Ranger's Oath.mp3",
+    "10 Starfall Waltz.mp3",
+  ],
+};
+
+window.TRACKS = [];
+
+// Suno song ids, same order as ALBUMS (track 01 first). With no local MP3s, studio.html streams these
+// through Suno's embedded player (works for signed-out visitors too). sec = length, used to auto-advance.
+window.SUNO = {
+  "Windurst Starlight (Side A)": [
+    { title: "Full Moon Fountain at Midnight", id: "40e90656-e7d3-4ec3-ac66-3deecab5c9ca", sec: 188 },
+    { title: "Rain on the Mithra Groves", id: "18abedab-da3c-4133-a43a-fb5f0f1e8e64", sec: 158 },
+    { title: "Star Tree Lullaby", id: "ec564f0a-c556-46a2-adb7-2b8079c5036d", sec: 140 },
+    { title: "Dhalmel Farm at Dusk", id: "c7bea1a8-901f-48f5-a7a3-e9537265d64a", sec: 198 },
+    { title: "Cardian Clockwork Nap", id: "8ac35f9b-f2fa-4cb5-bb93-cc868864905d", sec: 154 },
+    { title: "The Old Huntress's Bow", id: "7a598179-ce1f-4147-b5bc-78d13bbf3c4c", sec: 195 },
+    { title: "Windmills of the Waters", id: "81d96e8d-abe7-46cf-a808-e89e6702d0db", sec: 153 },
+    { title: "Tarutaru Tea Hour", id: "e3a02951-b8d7-4807-a6d1-7a48981c6704", sec: 142 },
+    { title: "Mana Fireflies", id: "7826e0c5-f944-4dd5-88fb-aad9c6e8fcbd", sec: 188 },
+    { title: "Heavens Tower Lights", id: "e8847227-bdbc-4afd-8553-01709f748f33", sec: 197 },
+  ],
+  "Windurst Starlight (Side B)": [
+    { title: "Full Moon Fountain at Midnight", id: "20537536-24bf-4501-ab6f-d5e1e76125d2", sec: 190 },
+    { title: "Rain on the Mithra Groves", id: "dd9df765-4972-4c19-902a-e4713b09b4d0", sec: 163 },
+    { title: "Star Tree Lullaby", id: "70d34153-f579-4f86-9bfc-895cad42f9ef", sec: 106 },
+    { title: "Dhalmel Farm at Dusk", id: "6db04292-5ba8-48c3-bbe5-47b46989c9b1", sec: 130 },
+    { title: "Cardian Clockwork Nap", id: "c4e7bc9d-a67b-42eb-af67-0fbffc17ae40", sec: 152 },
+    { title: "The Old Huntress's Bow", id: "aa682cfd-26bd-45e4-b4ba-6f38b145dad7", sec: 200 },
+    { title: "Windmills of the Waters", id: "aed2d8ec-9cd0-4ded-b867-cf0aa7afc171", sec: 153 },
+    { title: "Tarutaru Tea Hour", id: "841ade96-fd23-49d8-9c1d-bf44bf11bd26", sec: 119 },
+    { title: "Mana Fireflies", id: "0d6f83d5-11b8-4702-b233-f54294bee32f", sec: 213 },
+    { title: "Heavens Tower Lights", id: "6521caf1-8d9a-4fb0-87db-7f5cc27c335c", sec: 170 },
+  ],
+  "Windurst Starwood Folk (Side A)": [
+    { title: "Song of the Star Sibyl", id: "18133c0d-afa2-4935-b71a-274748451050", sec: 198 },
+    { title: "Mithran Hunt at Dawn", id: "ae5ff59f-334a-4e33-ad21-eeff0b09ac10", sec: 172 },
+    { title: "Sarutabaruta Breeze", id: "48549b4d-9fb3-4ae6-9b30-e527ec569a67", sec: 137 },
+    { title: "Minstrels of Port Windurst", id: "95d50d8c-7fde-4d9f-9ba6-b7528150629b", sec: 117 },
+    { title: "Rhinostery Reverie", id: "5dc438c4-6c9b-48a1-bc28-e98e8e97636f", sec: 314 },
+    { title: "Crystal War Memorial", id: "40e5cbfd-1d6e-4023-81c6-a0cec49e19fe", sec: 140 },
+    { title: "Tahrongi Canyon Caravan", id: "7e405544-11ab-4324-9b74-96cae8bb1d0f", sec: 182 },
+    { title: "Lakeside at Windurst Walls", id: "84525fa3-62a4-4c35-82e1-6b00e37a9122", sec: 124 },
+    { title: "Ranger's Oath", id: "96db70ec-6ab1-4050-819a-fd5de8e53b58", sec: 164 },
+    { title: "Starfall Waltz", id: "76a2c651-a73c-4d83-9579-e0f1ec6edaa0", sec: 160 },
+  ],
+  "Windurst Starwood Folk (Side B)": [
+    { title: "Song of the Star Sibyl", id: "3214e5c0-2301-4a0d-8782-adf673f3afae", sec: 205 },
+    { title: "Mithran Hunt at Dawn", id: "0bf7b1db-f8bd-4b15-a0fc-978aa21b029a", sec: 162 },
+    { title: "Sarutabaruta Breeze", id: "4fa8bebb-90f2-42f6-9173-24a69bc45dd6", sec: 122 },
+    { title: "Minstrels of Port Windurst", id: "32180a91-aa47-457d-a362-79cf9be68277", sec: 126 },
+    { title: "Rhinostery Reverie", id: "cc031931-8706-439e-984a-602973f3b52d", sec: 235 },
+    { title: "Crystal War Memorial", id: "2a30e8b7-5dd1-435b-a7e3-f0687abc9c79", sec: 195 },
+    { title: "Tahrongi Canyon Caravan", id: "3feacc34-8fb3-4a09-aeb8-8803dd7bd53f", sec: 207 },
+    { title: "Lakeside at Windurst Walls", id: "01b03bde-1f71-4ebc-b51b-fb8e79ab691f", sec: 176 },
+    { title: "Ranger's Oath", id: "5d6fe0e2-96f7-4ab7-bd08-5c6f9611c5ee", sec: 153 },
+    { title: "Starfall Waltz", id: "db833f8d-32f4-4fd0-af9c-4e4decf34398", sec: 142 },
+  ],
+};
