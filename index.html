@@ -77,7 +77,8 @@
   body.suno #play:not(.playing) { background: #e9cf5c; color: #10200f; border-color: #e9cf5c; font-weight: 500; padding: 7px 18px; font-size: 14px;
     animation: pulse 2.2s ease-in-out infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(232,162,90,.25); } }
-  body.suno #vol, body.suno #volLabel { display: none; }
+  body.suno:not(.localtrack) #vol, body.suno:not(.localtrack) #volLabel { display: none; }   /* volume only works on local MP3s */
+  body.localtrack #sunoHint, body.localtrack #sunoLinks .hint { display: none; }   /* Suno-only hints, not for a local song */
 </style>
 </head>
 <body class="nodrift">
@@ -359,26 +360,41 @@
   }
 
   // ---------- audio ----------
+  // One queue per album. Each song plays its local MP3 (tracks/<album>/<NN Title>.mp3) when that file
+  // is on the server, and otherwise streams from the Suno embed. Albums can fill in one download at a time.
   const audio = $("audio"); let ctx, analyser, data, playlist = [], cur = -1;
   function graph() { if (ctx) return; ctx = new AudioContext(); const s = ctx.createMediaElementSource(audio); analyser = ctx.createAnalyser(); analyser.fftSize = 512; s.connect(analyser); analyser.connect(ctx.destination); data = new Uint8Array(analyser.frequencyBinCount); }
   const nameOf = s => decodeURIComponent(s.split("/").pop()).replace(/\.[a-z0-9]+$/i, "").replace(/^\d+\s*[-.]?\s+/, "").replace(/[_]+/g, " ");
-  function list() { $("list").innerHTML = ""; playlist.forEach((tr, i) => { const li = document.createElement("li"); li.textContent = tr.name; li.className = (i === cur ? "on" : "") + (tr.missing ? " missing" : ""); if (tr.missing) li.title = "File not found: " + tr.src; li.onclick = () => play(i); $("list").appendChild(li); }); }
+  const isLocal = tr => !!tr && !!tr.src && !(tr.id && !tr.local);   // a Suno song counts as local only once its MP3 is found
+  function list() { $("list").innerHTML = ""; playlist.forEach((tr, i) => { const li = document.createElement("li"); li.textContent = tr.name; li.className = (i === cur ? "on" : "") + (tr.missing ? " missing" : ""); if (tr.missing) li.title = "File not found: " + tr.src; else if (tr.id) li.title = tr.local ? "Local file (volume works)" : "Streams from Suno"; li.onclick = () => play(i); $("list").appendChild(li); }); }
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  function play(i) { if (!playlist.length) return; if (suno) return sunoPlay(i); graph(); ctx.resume(); cur = (i + playlist.length) % playlist.length; audio.src = playlist[cur].src; audio.play().catch(() => {}); $("now").innerHTML = `♪ now playing — <b>${esc(playlist[cur].name)}</b>`; list(); }
+  function localUI() { document.body.classList.toggle("localtrack", !suno || isLocal(playlist[cur])); }
+  function play(i) {
+    if (!playlist.length) return;
+    cur = (i + playlist.length) % playlist.length; const tr = playlist[cur];
+    if (!isLocal(tr)) { audio.pause(); audio.removeAttribute("src"); localUI(); return sunoPlay(cur); }
+    sunoHalt(); graph(); ctx.resume(); audio.src = tr.src; audio.play().catch(() => {});
+    $("now").innerHTML = `♪ now playing — <b>${esc(tr.name)}</b>`; list(); localUI();
+  }
   const nxt = () => $("shuffle").checked && playlist.length > 1 ? (cur + 1 + Math.floor(R() * (playlist.length - 1))) % playlist.length : cur + 1;
   // A track listed in tracks.js but not downloaded yet: mark it and move on (stop if none exist).
+  // A Suno song whose file fails to load falls back to the embed.
   let misses = 0;
   audio.onerror = () => {
     if (cur < 0 || !audio.getAttribute("src")) return;
-    playlist[cur].missing = true; list();
+    const tr = playlist[cur];
+    if (tr.id) { tr.local = false; list(); return play(cur); }
+    tr.missing = true; list();
     if (++misses >= playlist.length) { misses = 0; $("now").innerHTML = `♪ <b>no audio files found yet</b> — add them to tracks/${esc(albumName || "")}/ or drop MP3s here`; return; }
     play(cur + 1);
   };
   audio.onplaying = () => { misses = 0; if (playlist[cur]) playlist[cur].missing = false; };
-  audio.onended = () => play(nxt()); audio.onplay = () => $("play").textContent = "⏸ Pause"; audio.onpause = () => $("play").textContent = "▶ Play";
+  audio.onended = () => play(nxt());
+  audio.onplay = () => { $("play").textContent = "⏸ Pause"; $("play").classList.add("playing"); };
+  audio.onpause = () => { if (isLocal(playlist[cur]) || !suno) { $("play").textContent = "▶ Play"; $("play").classList.remove("playing"); } };
 
   // ---------- Suno embedded player (tracks.js → window.SUNO) ----------
-  // Used when the album has no local MP3s. Works for visitors who aren't signed in to Suno
+  // Used for songs that have no local MP3 yet. Works for visitors who aren't signed in to Suno
   // (checked 2026-11-29 in a signed-out browser, private songs included). The studio's own ▶ Play / ⏮ ⏭ / track list load
   // https://suno.com/embed/<id>?autoplay=true into the iframe. The embed has no API and posts
   // no "song ended" message, so auto-advance runs on a timer from each song's length (sec).
@@ -388,6 +404,7 @@
   const sf = $("sunoFrame");
   const mmss = s => Math.floor(s / 60) + ":" + String(Math.max(0, Math.floor(s % 60))).padStart(2, "0");
   function sunoUI() {
+    if (suno && isLocal(playlist[cur])) { $("autoNext").textContent = ""; return; }   // a local song owns the Play button
     $("play").textContent = sunoPlaying ? "■ Stop" : "▶ Play";
     $("play").classList.toggle("playing", sunoPlaying);
     $("autoNext").textContent = !sunoPlaying ? "" : muted ? "muted" : held ? "auto-next paused · resume" : loading ? "loading…" : "next in " + mmss(sunoLeft);
@@ -395,18 +412,26 @@
   function sunoPlay(i) {
     cur = (i + playlist.length) % playlist.length; const tr = playlist[cur];
     sf.src = `https://suno.com/embed/${tr.id}` + (muted ? "" : "?autoplay=true");   // muted: load it silent
+    setSongLink(tr);
     document.body.classList.add("sunoOn");
     // The countdown starts when the embed has loaded (that can take many seconds), plus a little buffer.
     sunoPlaying = true; held = false; loading = true; sunoLeft = tr.sec + 4;
     $("now").innerHTML = `♪ now playing — <b>${esc(tr.name)}</b>`; list(); sunoUI();
   }
+  function setSongLink(tr) { const a = $("songLink"); if (!a) return; if (tr && tr.id) { a.href = `https://suno.com/song/${tr.id}`; a.hidden = false; } else a.hidden = true; }
   function sunoStop() {   // the embed can't be paused from outside: reload it without autoplay
     if (!suno) return; sunoPlaying = false;
-    if (cur >= 0) sf.src = `https://suno.com/embed/${playlist[cur].id}`;
+    if (cur >= 0 && playlist[cur].id) sf.src = `https://suno.com/embed/${playlist[cur].id}`;
     sunoUI();
   }
+  function sunoHalt() {   // a local song is starting: silence and fold away the embed
+    if (!suno) return; sunoPlaying = false; held = false; loading = false;
+    sf.removeAttribute("src"); document.body.classList.remove("sunoOn"); $("autoNext").textContent = "";
+  }
   function enterSuno(list_) {
-    suno = list_; playlist = list_.map(s => ({ name: s.title, id: s.id, sec: s.sec || 180 }));
+    suno = list_; setSongLink(playlist[0]);
+    const pl = (window.SUNO_PLAYLISTS || {})[albumName], al = $("albumLink");
+    if (al) { al.hidden = !pl; if (pl) al.href = `https://suno.com/playlist/${pl}`; }
     document.body.classList.add("suno"); sunoUI();
   }
   function exitSuno() {
@@ -434,11 +459,8 @@
     const ev = e.data.type || e.data.event || e.data.action;
     if (typeof ev === "string" && /^(ended|end|song-?ended|track-?ended|finish(ed)?)$/i.test(ev)) play(nxt());
   });
-  // Local MP3s win: if any file of the album exists on the server, use the files instead of Suno.
-  async function hasLocal(name, files) {
-    const r = await Promise.all(files.map(f => fetch(`tracks/${name}/${f}`, { method: "HEAD" }).then(x => x.ok, () => false)));
-    return r.some(Boolean);
-  }
+  // Which songs of the album have their MP3 on the server (one quick HEAD request each).
+  const hasFile = src => fetch(src, { method: "HEAD", cache: "no-store" }).then(x => x.ok, () => false);
 
   // ---------- albums (tracks.js → window.ALBUMS) ----------
   let albumName = "";
@@ -454,13 +476,15 @@
     exitSuno();
     const S = (window.SUNO || {})[name];
     if (S && files) {
+      // Song N of the album = file N of tracks.js = Suno song N. Starts as Suno; switches to local per file found.
+      playlist = S.map((s, k) => ({ name: s.title, id: s.id, sec: s.sec || 180, src: files[k] ? `tracks/${name}/${files[k]}` : null, local: false }));
       enterSuno(S);
-      hasLocal(name, files).then(local => {
-        if (!local || albumName !== name || !suno) return;
-        const was = sunoPlaying; exitSuno(); cur = -1;
-        playlist = files.map(f => ({ src: `tracks/${name}/${f}`, name: nameOf(f) }));
-        $("now").innerHTML = `♪ <b>${esc(name)}</b> — local files · press Space to play`; list(); if (was) play(0);
-      });
+      const pl = playlist;
+      pl.forEach(tr => tr.src && hasFile(tr.src).then(ok => {
+        if (!ok || playlist !== pl) return;
+        tr.local = true; list(); localUI();
+        if (pl.every(t => t.local)) { const c = cur; exitSuno(); cur = c; localUI(); }   // fully downloaded album: no Suno UI at all
+      }));
     }
     metal = /folk|starwood/i.test(name); document.body.classList.toggle("metal", metal);   // "metal" = the second album type (here: Starwood Folk)
     if (usingDefault) load(); else rebuild();   // default effects: switch to the hotter metal preset
@@ -469,28 +493,30 @@
     document.querySelector(".title .eyebrow").textContent = tt.eyebrow + (side ? " · " + side : "");
     document.querySelector(".title h1").innerHTML = tt.h1;
     document.title = name + " · Studio";
-    $("now").innerHTML = suno ? `♪ <b>${esc(name)}</b> — press ▶ Play (streams from Suno)` : `♪ <b>${esc(name)}</b> — press Space to play`;
+    $("now").innerHTML = suno ? `♪ <b>${esc(name)}</b> — press ▶ Play` : `♪ <b>${esc(name)}</b> — press Space to play`;
     try { localStorage.setItem("wn-album", name); } catch {}
-    list(); if (autoplay) play(0);
+    list(); localUI(); if (autoplay) play(0);
   }
   const albumNames = Object.keys(window.ALBUMS || {});
   if ((window.TRACKS || []).length || !albumNames.length) albumNames.push("Loose tracks");
   albumNames.forEach(n => $("album").add(new Option(n, n)));
   $("album").onchange = e => setAlbum(e.target.value, !audio.paused || sunoPlaying);
   $("play").onclick = () => {
-    if (suno) return sunoPlaying ? sunoStop() : sunoPlay(cur < 0 ? 0 : cur);
-    if (cur < 0) return play(0); graph(); ctx.resume(); audio.paused ? audio.play() : audio.pause(); };
+    if (cur < 0) return play(0);
+    if (suno && !isLocal(playlist[cur])) return sunoPlaying ? sunoStop() : sunoPlay(cur);
+    graph(); ctx.resume(); audio.paused ? audio.play() : audio.pause(); };
+  ["songLink", "albumLink"].forEach(k => $(k) && $(k).addEventListener("click", () => { if (sunoPlaying) sunoStop(); }));
   // Mute: local files mute the <audio> element. The Suno embed's volume can't be reached from the page,
   // so muting unloads it to a silent (no-autoplay) copy of the same song; unmuting restarts that song
   // from the top (the embed has no start-time option). The state stays while songs or albums change.
   function setMute(m) {
     muted = m; audio.muted = m;
     $("mute").textContent = m ? "🔇 Unmute" : "🔊 Mute"; $("mute").classList.toggle("on", m);
-    if (suno && sunoPlaying) { if (m) { if (cur >= 0) sf.src = `https://suno.com/embed/${playlist[cur].id}`; sunoUI(); } else sunoPlay(cur); }
+    if (suno && sunoPlaying && !isLocal(playlist[cur])) { if (m) { sf.src = `https://suno.com/embed/${playlist[cur].id}`; sunoUI(); } else sunoPlay(cur); }
   }
   $("mute").onclick = () => setMute(!muted);
   $("next").onclick = () => play(nxt()); $("prev").onclick = () => play(cur - 1);
-  $("vol").oninput = e => audio.volume = e.target.value; audio.volume = .85;
+  $("vol").oninput = e => { audio.volume = e.target.value; if (muted && +e.target.value > 0) setMute(false); }; audio.volume = .85;
   { let saved; try { saved = localStorage.getItem("wn-album"); } catch {}
     const first = albumNames.includes(saved) ? saved : albumNames[0]; $("album").value = first; setAlbum(first, false); }
 

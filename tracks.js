@@ -1,5 +1,5 @@
 // Albums for studio.html. Pick one from the "Album" menu on the page.
-// Local files (optional): tracks/<album>/<NN Title>.mp3. Missing files are skipped.
+// Local files (optional): tracks/<album>/<NN Title>.mp3. Each song plays its MP3 when the file is there, else streams from Suno.
 // Order = the order the songs were made (track 1 first). Side A = take 1, Side B = take 2.
 window.ALBUMS = {
   "Windurst Starlight (Side A)": [
