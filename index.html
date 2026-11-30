@@ -105,7 +105,7 @@
   <h3>Music</h3>
   <div class="row"><span>Album</span><select id="album"></select></div>
   <div class="row">
-    <button id="prev">⏮</button><button id="play">▶ Play</button><button id="next">⏭</button>
+    <button id="prev">⏮</button><button id="play">▶ Play</button><button id="next">⏭</button><button id="mute" title="Mute / unmute (M)">🔊 Mute</button>
     <label class="btn">＋ Files<input id="files" type="file" accept="audio/*,image/*,video/*" multiple hidden></label>
   </div>
   <div id="sunoBox">
@@ -124,7 +124,7 @@
   <div class="row"><span style="width:52px">Snow</span><input id="snow" type="range" min="0" max="300" value="0"></div>
   <div class="row"><label><input id="drift" type="checkbox"> Camera drift</label></div>
   <div class="row"><label><input id="titleOn" type="checkbox" checked> Title card</label><button id="exp">Save layout</button><label class="btn">Load<input id="imp" type="file" accept=".json" hidden></label><button id="clr">Clear</button></div>
-  <div class="hint">Effects are saved per image. Click the title text to edit it.<br>H hide all · F fullscreen · Space play · E edit effects</div>
+  <div class="hint">Effects are saved per image. Click the title text to edit it.<br>H hide all · F fullscreen · Space play · M mute · E edit effects</div>
 </div>
 <div class="drop">Drop art or tracks ♪</div>
 <audio id="audio"></audio>
@@ -384,17 +384,17 @@
   // no "song ended" message, so auto-advance runs on a timer from each song's length (sec).
   // Clicking inside the Suno player (e.g. its own pause button) holds the timer; clicking
   // again resumes it. The "next in" link under the player toggles it by hand too.
-  let suno = null, sunoPlaying = false, sunoLeft = 0, held = false, loading = false;
+  let muted = false, suno = null, sunoPlaying = false, sunoLeft = 0, held = false, loading = false;
   const sf = $("sunoFrame");
   const mmss = s => Math.floor(s / 60) + ":" + String(Math.max(0, Math.floor(s % 60))).padStart(2, "0");
   function sunoUI() {
     $("play").textContent = sunoPlaying ? "■ Stop" : "▶ Play";
     $("play").classList.toggle("playing", sunoPlaying);
-    $("autoNext").textContent = !sunoPlaying ? "" : held ? "auto-next paused · resume" : loading ? "loading…" : "next in " + mmss(sunoLeft);
+    $("autoNext").textContent = !sunoPlaying ? "" : muted ? "muted" : held ? "auto-next paused · resume" : loading ? "loading…" : "next in " + mmss(sunoLeft);
   }
   function sunoPlay(i) {
     cur = (i + playlist.length) % playlist.length; const tr = playlist[cur];
-    sf.src = `https://suno.com/embed/${tr.id}?autoplay=true`;
+    sf.src = `https://suno.com/embed/${tr.id}` + (muted ? "" : "?autoplay=true");   // muted: load it silent
     document.body.classList.add("sunoOn");
     // The countdown starts when the embed has loaded (that can take many seconds), plus a little buffer.
     sunoPlaying = true; held = false; loading = true; sunoLeft = tr.sec + 4;
@@ -415,7 +415,7 @@
   }
   setInterval(() => {
     if (!suno || !sunoPlaying) return;
-    if (!held && !loading && --sunoLeft <= 0) return play(nxt());
+    if (!held && !loading && !muted && --sunoLeft <= 0) return play(nxt());
     sunoUI();
   }, 1000);
   sf.addEventListener("load", () => { if (sf.getAttribute("src")) setTimeout(() => { loading = false; sunoUI(); }, 1500); });
@@ -480,6 +480,15 @@
   $("play").onclick = () => {
     if (suno) return sunoPlaying ? sunoStop() : sunoPlay(cur < 0 ? 0 : cur);
     if (cur < 0) return play(0); graph(); ctx.resume(); audio.paused ? audio.play() : audio.pause(); };
+  // Mute: local files mute the <audio> element. The Suno embed's volume can't be reached from the page,
+  // so muting unloads it to a silent (no-autoplay) copy of the same song; unmuting restarts that song
+  // from the top (the embed has no start-time option). The state stays while songs or albums change.
+  function setMute(m) {
+    muted = m; audio.muted = m;
+    $("mute").textContent = m ? "🔇 Unmute" : "🔊 Mute"; $("mute").classList.toggle("on", m);
+    if (suno && sunoPlaying) { if (m) { if (cur >= 0) sf.src = `https://suno.com/embed/${playlist[cur].id}`; sunoUI(); } else sunoPlay(cur); }
+  }
+  $("mute").onclick = () => setMute(!muted);
   $("next").onclick = () => play(nxt()); $("prev").onclick = () => play(cur - 1);
   $("vol").oninput = e => audio.volume = e.target.value; audio.volume = .85;
   { let saved; try { saved = localStorage.getItem("wn-album"); } catch {}
@@ -511,6 +520,7 @@
     else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     else if (k === "e") { const on = document.body.classList.toggle("edit"); if (!on) { tool = null; document.querySelectorAll("#tools button").forEach(x => x.classList.remove("on")); } drawMarks(); }
     else if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+    else if (k === "m") setMute(!muted);
   });
 
   load(); requestAnimationFrame(frame);
