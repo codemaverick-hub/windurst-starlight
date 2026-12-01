@@ -79,6 +79,10 @@
   @keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(232,162,90,.25); } }
   body.suno:not(.localtrack) #vol, body.suno:not(.localtrack) #volLabel { display: none; }   /* volume only works on local MP3s */
   body.localtrack #sunoHint, body.localtrack #sunoLinks .hint { display: none; }   /* Suno-only hints, not for a local song */
+  /* Alt skin with a still (skins.js): a slow "breathing" zoom on the whole stage, effects included. */
+  body.breathe #stage { animation: breathe 7s ease-in-out infinite alternate; transform-origin: 50% 60%; will-change: transform; }
+  @keyframes breathe { from { transform: scale(1.004); } to { transform: scale(1.02) translate3d(-.25%, -.35%, 0); } }
+  @media (prefers-reduced-motion: reduce) { body.breathe #stage { animation: none; } }
 </style>
 </head>
 <body class="nodrift">
@@ -129,9 +133,10 @@
 </div>
 <div class="drop">Drop art or tracks ♪</div>
 <audio id="audio"></audio>
-<script src="tracks.js"></script>
-<script src="clips.js"></script>
-<script src="effects.js"></script>
+<script src="tracks.js?v=f37fb12c"></script>
+<script src="clips.js?v=feabaf45"></script>
+<script src="effects.js?v=c992c846"></script>
+<script src="skins.js?v=90662295"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -553,6 +558,12 @@
 
   load(); requestAnimationFrame(frame);
   if (window.CLIPS && CLIPS.length) setSequence(CLIPS, nameOf(CLIPS[0].src));
+  // Alt skin (skins.js) with no clips: show its still, with the breathing zoom.
+  else if (window.SKIN_STILL) {
+    bg.onload = () => { if (usingDefault) load(); };
+    bg.src = SKIN_STILL; media = bg;
+    document.body.classList.add("hasbg", "breathe"); mediaKey = "wn-fx:" + nameOf(SKIN_STILL); load();
+  }
 })();
 </script>
 </body>
