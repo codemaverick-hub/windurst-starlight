@@ -94,27 +94,6 @@ window.SKINS = {
       dreams: { settings: { dust: 16, embers: 60 }, glow: .8 },
     },
   },
-  caitsith: {
-    name: "Cait Sith", era: "past",
-    still: "art/cait-sith-treehouse.jpg",
-    clips: [],
-    fx: {
-      match: /cait-sith-treehouse/i,
-      aspect: 1672 / 941,
-      fx: {
-        emit: [
-          { t: "steam", x: .458, y: .540, s: .7, a: .8 },   // tea cup (the still has no steam motion)
-          { t: "glow",  x: .605, y: .120, s: .9, a: .55 },  // hanging lantern
-          { t: "glow",  x: .036, y: .720, s: .9, a: .55 },  // floor lantern, left
-          { t: "glow",  x: .914, y: .074, s: .5, a: .3 },   // moon
-        ],
-        rain: [],
-      },
-      settings: { dust: 30, embers: 28, snow: 0 },
-      metal: { settings: { dust: 35, embers: 40 }, glow: 1.2 },
-      dreams: { settings: { dust: 16, embers: 60 }, glow: .8 },
-    },
-  },
 };
 
 // --- residents engine v2 (same in every studio) ---
