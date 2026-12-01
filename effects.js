@@ -21,4 +21,6 @@ window.DEFAULT_FX = {
   settings: { dust: 30, embers: 24, snow: 0 },
   // Starwood Folk albums: the studio adds 80 more fireflies and a soft starlight glow from above.
   metal: { settings: { dust: 35, embers: 40 }, glow: 1.2 },
+  // Windurst Moonlit Dreams albums: softer and calmer, with more fireflies.
+  dreams: { settings: { dust: 16, embers: 60 }, glow: .8 },
 };

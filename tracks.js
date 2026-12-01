@@ -50,6 +50,30 @@ window.ALBUMS = {
     "09 Ranger's Oath.mp3",
     "10 Starfall Waltz.mp3",
   ],
+  "Windurst Moonlit Dreams (Side A)": [
+    "01 Fireflies Over the Lake.mp3",
+    "02 The Star Tree Sleeps.mp3",
+    "03 Moonpetal Garden.mp3",
+    "04 Drifting Down the Canals.mp3",
+    "05 Tarutaru Dreaming.mp3",
+    "06 Starlight Through the Leaves.mp3",
+    "07 Mist on the Grasslands.mp3",
+    "08 Windmill Lullaby.mp3",
+    "09 Night Bloom Pond.mp3",
+    "10 Dawn Comes Softly.mp3",
+  ],
+  "Windurst Moonlit Dreams (Side B)": [
+    "01 Fireflies Over the Lake.mp3",
+    "02 The Star Tree Sleeps.mp3",
+    "03 Moonpetal Garden.mp3",
+    "04 Drifting Down the Canals.mp3",
+    "05 Tarutaru Dreaming.mp3",
+    "06 Starlight Through the Leaves.mp3",
+    "07 Mist on the Grasslands.mp3",
+    "08 Windmill Lullaby.mp3",
+    "09 Night Bloom Pond.mp3",
+    "10 Dawn Comes Softly.mp3",
+  ],
 };
 
 window.TRACKS = [];
@@ -105,4 +129,39 @@ window.SUNO = {
     { title: "Ranger's Oath", id: "5d6fe0e2-96f7-4ab7-bd08-5c6f9611c5ee", sec: 153 },
     { title: "Starfall Waltz", id: "db833f8d-32f4-4fd0-af9c-4e4decf34398", sec: 142 },
   ],
+  "Windurst Moonlit Dreams (Side A)": [
+    { title: "Fireflies Over the Lake", id: "b3505e2c-3793-4307-850f-89be3aeed14a", sec: 202 },
+    { title: "The Star Tree Sleeps", id: "ca73ddad-82b2-4e4f-9491-40f93dd3399d", sec: 208 },
+    { title: "Moonpetal Garden", id: "2362faf8-8535-40da-b50f-b840ad26acfb", sec: 198 },
+    { title: "Drifting Down the Canals", id: "52281fb3-13db-4c9f-a26d-8ff460bdb248", sec: 208 },
+    { title: "Tarutaru Dreaming", id: "92f06886-df23-4241-8ff3-4dff06a08feb", sec: 193 },
+    { title: "Starlight Through the Leaves", id: "cbb1f50c-8a1e-4ed0-a311-a53380b8b2f5", sec: 204 },
+    { title: "Mist on the Grasslands", id: "ca221393-3315-49f7-9685-60036909efaa", sec: 204 },
+    { title: "Windmill Lullaby", id: "44b07493-d66e-48b2-9395-8433ec32e73b", sec: 208 },
+    { title: "Night Bloom Pond", id: "deb7cb54-1e33-4def-9e11-c2dc299bcc7a", sec: 233 },
+    { title: "Dawn Comes Softly", id: "c6426efe-4245-449a-8295-a943e9254e6b", sec: 188 },
+  ],
+  "Windurst Moonlit Dreams (Side B)": [
+    { title: "Fireflies Over the Lake", id: "6c2639df-2bad-4aec-b46a-cb632b982856", sec: 224 },
+    { title: "The Star Tree Sleeps", id: "fa0dc5b6-ba6d-487e-95d4-35ee87409e31", sec: 194 },
+    { title: "Moonpetal Garden", id: "35014b79-5244-4acb-88c8-dfdbd6c35ea1", sec: 223 },
+    { title: "Drifting Down the Canals", id: "2260d651-2460-47c9-8059-8fa61fe51e48", sec: 193 },
+    { title: "Tarutaru Dreaming", id: "0da68f04-8f3e-4266-96bd-bd934b95e3d6", sec: 198 },
+    { title: "Starlight Through the Leaves", id: "12f06fcb-25ec-491d-9873-e1898a134082", sec: 208 },
+    { title: "Mist on the Grasslands", id: "a032daa4-43ce-4606-a403-1993502f434a", sec: 195 },
+    { title: "Windmill Lullaby", id: "2497b82b-a4c5-4f54-8169-98afec419f62", sec: 202 },
+    { title: "Night Bloom Pond", id: "d292f58d-2d85-4aa3-899e-daf0fcd0d513", sec: 202 },
+    { title: "Dawn Comes Softly", id: "88de7bce-9ef3-4292-b7ab-2fc4c9988cf8", sec: 203 },
+  ],
+};
+
+// Suno playlist ids, one per album (the "Album on Suno" link in the Music panel).
+// Note: Suno lists playlist songs newest first, so the order there is reversed.
+window.SUNO_PLAYLISTS = {
+  "Windurst Starlight (Side A)": "710a6a03-c3da-4047-a0ac-eaefa66f3ac8",
+  "Windurst Starlight (Side B)": "ab0f2070-6e83-46c5-adaa-d9338fc3adcf",
+  "Windurst Starwood Folk (Side A)": "a757189c-a226-4ff5-98c0-e5037eab0345",
+  "Windurst Starwood Folk (Side B)": "ad21cdee-6fc8-41b8-aca1-490322d36a8d",
+  "Windurst Moonlit Dreams (Side A)": "213d9e0d-4c96-4e61-a713-7e984f6c0a39",
+  "Windurst Moonlit Dreams (Side B)": "7f11fb40-776c-47f4-bce3-49eee448a850",
 };

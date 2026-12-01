@@ -136,7 +136,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const stage = $("stage"), bg = $("bg"), cv = $("fx"), g = cv.getContext("2d");
-  let W = 0, H = 0, dpr = 1, media = null, mediaKey = "default", energy = .3, metal = false;
+  let W = 0, H = 0, dpr = 1, media = null, mediaKey = "default", energy = .3, metal = false, album3 = false;
   let fx = { emit: [], rain: [] };           // positions stored as 0..1 of the stage
   const settings = { dust: 60, embers: 20, snow: 0 };
 
@@ -222,7 +222,7 @@
     return {
       fx: { emit: D.fx.emit.map(p => ({ ...p, x: X(p.x), y: Y(p.y) })),
             rain: D.fx.rain.map(r => ({ ...r, x: X(r.x), y: Y(r.y), w: r.w * iw / sw, h: r.h * ih / sh })) },
-      settings: { ...D.settings, ...(metal && D.metal ? D.metal.settings : {}) },
+      settings: { ...D.settings, ...(metal && D.metal ? D.metal.settings : {}), ...(album3 && D.dreams ? D.dreams.settings : {}) },
     };
   }
   function load() {
@@ -307,7 +307,7 @@
       let k;
       if (p.t === "flame") k = .55 + Math.sin(t * 13 + p.x * 50) * .08 + Math.sin(t * 7.3) * .07 + (R() < .03 ? -.15 : 0) + energy * .2;
       else k = .45 + Math.sin(t * .9 + p.y * 9) * .06 + energy * .35;
-      k *= (p.a ?? 1) * (metal && window.DEFAULT_FX?.metal ? DEFAULT_FX.metal.glow : 1);
+      k *= (p.a ?? 1) * (metal && window.DEFAULT_FX?.metal ? DEFAULT_FX.metal.glow : 1) * (album3 && window.DEFAULT_FX?.dreams ? DEFAULT_FX.dreams.glow : 1);
       const rad = (p.t === "flame" ? 60 : 180) * u * p.s;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
       gr.addColorStop(0, `rgba(255,${p.t === "flame" ? 190 : 170},110,${.55 * k})`); gr.addColorStop(.4, `rgba(255,140,60,${.22 * k})`); gr.addColorStop(1, "rgba(255,120,40,0)");
@@ -467,6 +467,7 @@
   const titles = {
     lofi:  { eyebrow: "Lofi from the Star Tree", h1: "Windurst<br>Starlight" },
     metal: { eyebrow: "Acoustic tales from the Woods", h1: "Windurst<br>Starwood" },
+    dreams: { eyebrow: "Ambient dreams for sleeping", h1: "Windurst<br>Moonlit Dreams" },
   };
   function setAlbum(name, autoplay) {
     albumName = name; const files = (window.ALBUMS || {})[name];
@@ -486,10 +487,11 @@
         if (pl.every(t => t.local)) { const c = cur; exitSuno(); cur = c; localUI(); }   // fully downloaded album: no Suno UI at all
       }));
     }
-    metal = /folk|starwood/i.test(name); document.body.classList.toggle("metal", metal);   // "metal" = the second album type (here: Starwood Folk)
+    album3 = /dream|moonlit/i.test(name);   // third album type (Moonlit Dreams ambient: softer, more fireflies)
+    metal = !album3 && /folk|starwood/i.test(name); document.body.classList.toggle("metal", metal); document.body.classList.toggle("dreams", album3);   // "metal" = the second album type (here: Starwood Folk)
     if (usingDefault) load(); else rebuild();   // default effects: switch to the hotter metal preset
     const side = (name.match(/\(([^)]+)\)/) || [])[1];
-    const tt = titles[metal ? "metal" : "lofi"];
+    const tt = titles[album3 ? "dreams" : metal ? "metal" : "lofi"];
     document.querySelector(".title .eyebrow").textContent = tt.eyebrow + (side ? " · " + side : "");
     document.querySelector(".title h1").innerHTML = tt.h1;
     document.title = name + " · Studio";
