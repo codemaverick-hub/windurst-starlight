@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Windurst Starlight · Studio</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -83,6 +83,51 @@
   body.breathe #stage { animation: breathe 7s ease-in-out infinite alternate; transform-origin: 50% 60%; will-change: transform; }
   @keyframes breathe { from { transform: scale(1.004); } to { transform: scale(1.02) translate3d(-.25%, -.35%, 0); } }
   @media (prefers-reduced-motion: reduce) { body.breathe #stage { animation: none; } }
+  /* mobile v1 */
+  /* Phones and tablets (2026-12-01): bigger tap targets, panels that fit and scroll, title out of the way. */
+  button, label.btn, select, li, #sunoLinks a, h3 { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .panel { max-height: calc(100% - 6vh); overflow-y: auto; overscroll-behavior: contain; }
+  #tapHint { display: none; margin: 4px 0 0; }
+  body.touch.sunoOn:not(.localtrack) #tapHint { display: block; }
+  body.novol #vol { display: none; }
+  body.nofs #fsBtn { display: none; }
+  body.touch:not(.edit) [contenteditable] { pointer-events: none; }   /* a tap on the title must not pop up the keyboard */
+  body.small .panel > h3 ~ h3 { cursor: pointer; padding: 8px 0; margin-top: 8px !important; }
+  body.small .panel > h3 ~ h3::after { content: " ▸"; }
+  body.small.fxopen .panel > h3 ~ h3::after { content: " ▾"; }
+  body.small:not(.fxopen) .panel > h3 ~ h3 ~ * { display: none; }   /* effect editing folds away on small screens */
+  @media (pointer: coarse) {
+    .panel { font-size: 13px; }
+    button, label.btn { min-height: 44px; min-width: 44px; padding: 8px 12px; }
+    select { min-height: 44px; font-size: 16px; }   /* 16px stops iOS zooming in on the album picker */
+    input[type=range] { height: 36px; min-width: 120px; }
+    input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; }
+    .row > label:not(.btn) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+    ol { max-height: 168px; padding-left: 30px; } li { padding: 10px 2px; }
+    .row > select { min-width: 0; flex: 1 1 0; }
+    #sunoLinks { gap: 18px; font-size: 13px; flex-wrap: wrap; align-items: center; } #sunoLinks a { display: inline-block; padding: 10px 0; }
+    #autoNext { min-height: 40px; min-width: 0; padding: 0 2px; font-size: 12px; }
+    .hint { font-size: 12px; }
+  }
+  @media (max-width: 1100px) { .title { max-width: calc(100% - 400px); } .title .now { white-space: normal; } }
+  @media (max-width: 760px), (max-height: 500px) { .grain { animation: none; } }
+  @media (max-width: 760px) and (orientation: portrait) {
+    .panel { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
+      width: auto; max-height: 60vh; max-height: 60dvh; padding: 10px 12px; }
+    .title { left: 18px; right: 18px; top: max(16px, env(safe-area-inset-top)); bottom: auto; max-width: none; }
+    .title .eyebrow { font-size: 10px; letter-spacing: .28em; }
+    .title h1 { font-size: clamp(30px, 10vw, 46px); }
+    .title .rule { width: 64px; margin: .4em 0; }
+    .title .now { font-size: 12px; white-space: normal; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .panel { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: 340px;
+      max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 8px 12px; }
+    .title { left: max(18px, env(safe-area-inset-left)); bottom: 16px; max-width: calc(100% - 400px); }
+    .title h1 { font-size: clamp(26px, 6vw, 46px); }
+    .title .now { font-size: 12px; }
+    body.sunoOn #sunoFrame { height: 110px; }
+  }
 </style>
 </head>
 <body class="nodrift">
@@ -140,6 +185,11 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  // Mobile (2026-12-01): touch devices get bigger targets and a "tap the Suno ▶" hint; small screens draw fewer particles.
+  const TOUCH = matchMedia("(pointer: coarse)").matches;
+  const isSmall = () => matchMedia("(max-width: 760px), (max-height: 500px)").matches;
+  const PK = () => Math.max(.4, Math.min(1, innerWidth * innerHeight / (1280 * 720)));   // particle scale by screen area
+  let sunoLoadedAt = 0, sunoTapped = false, holding = false;
   const stage = $("stage"), bg = $("bg"), cv = $("fx"), g = cv.getContext("2d");
   let W = 0, H = 0, dpr = 1, media = null, mediaKey = "default", energy = .3, metal = false, album3 = false;
   let fx = { emit: [], rain: [] };           // positions stored as 0..1 of the stage
@@ -283,16 +333,16 @@
   const mkSnow = (y) => ({ x: R(), y: y ?? -.02, vy: R() * .0009 + .0004, r: R() * 2 + .6, ph: R() * 6.3, a: R() * .5 + .4 });
   const mkDrop = (r) => ({ r, x: R(), y: R(), v: R() * .5 + .5, len: R() * .5 + .3, beads: R() < .25 });
   function rebuild() {
-    const fit = (arr, n, mk, ...a) => { while (arr.length < n) arr.push(mk(...a)); arr.length = n; };
+    const fit = (arr, n, mk, ...a) => { n = Math.round(n * PK()); while (arr.length < n) arr.push(mk(...a)); arr.length = n; };
     fit(dust, +settings.dust, mkDust); fit(embers, +settings.embers + (metal ? 80 : 0), () => mkEmber(R()));   // folk albums: more fireflies
     fit(snow, +settings.snow, () => mkSnow(R()));
-    drops = []; fx.rain.forEach(r => { const n = (Math.round(r.w * r.h * 2200) + 20) * (r.d ?? 1); for (let i = 0; i < n; i++) drops.push(mkDrop(r)); });
+    drops = []; fx.rain.forEach(r => { const n = Math.round((Math.round(r.w * r.h * 2200) + 20) * (r.d ?? 1) * PK()); for (let i = 0; i < n; i++) drops.push(mkDrop(r)); });
   }
   ["dust", "embers", "snow"].forEach(k => $(k).oninput = e => { settings[k] = +e.target.value; rebuild(); save(); });
   $("drift").onchange = e => document.body.classList.toggle("nodrift", !e.target.checked);
   $("titleOn").onchange = e => document.body.classList.toggle("notitle", !e.target.checked);
 
-  const fit = () => { dpr = devicePixelRatio || 1; W = cv.width = stage.clientWidth * dpr; H = cv.height = stage.clientHeight * dpr; };
+  const fit = () => { dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2); W = cv.width = stage.clientWidth * dpr; H = cv.height = stage.clientHeight * dpr; };
   addEventListener("resize", fit); fit();
 
   function frame(now) {
@@ -420,7 +470,7 @@
     setSongLink(tr);
     document.body.classList.add("sunoOn");
     // The countdown starts when the embed has loaded (that can take many seconds), plus a little buffer.
-    sunoPlaying = true; held = false; loading = true; sunoLeft = tr.sec + 4;
+    sunoPlaying = true; held = false; loading = true; sunoLeft = tr.sec + 4; sunoLoadedAt = 0; sunoTapped = false;
     $("now").innerHTML = `♪ now playing — <b>${esc(tr.name)}</b>`; list(); sunoUI();
   }
   function setSongLink(tr) { const a = $("songLink"); if (!a) return; if (tr && tr.id) { a.href = `https://suno.com/song/${tr.id}`; a.hidden = false; } else a.hidden = true; }
@@ -448,14 +498,18 @@
     if (!held && !loading && !muted && --sunoLeft <= 0) return play(nxt());
     sunoUI();
   }, 1000);
-  sf.addEventListener("load", () => { if (sf.getAttribute("src")) setTimeout(() => { loading = false; sunoUI(); }, 1500); });
+  sf.addEventListener("load", () => { if (sf.getAttribute("src")) sunoLoadedAt = Date.now(); if (sf.getAttribute("src")) setTimeout(() => { loading = false; sunoUI(); }, 1500); });
   $("autoNext").onclick = () => { held = !held; sunoUI(); };
   // A click inside the cross-origin player moves focus into the iframe: treat it as play/pause.
   // Focus is handed back to the page a moment later (after the click lands in the player),
   // so H, F and Space keep working.
   addEventListener("blur", () => setTimeout(() => {
     if (document.activeElement !== sf || !sunoPlaying) return;
-    held = !held; sunoUI();
+    // On a phone the first tap in the player (soon after it loads) is usually the tap that starts the song,
+    // because phones block autoplay: restart the countdown from there instead of pausing auto-advance.
+    if (TOUCH && !sunoTapped && Date.now() - (sunoLoadedAt || Date.now()) < 30000) { held = false; loading = false; sunoLeft = (playlist[cur].sec || 180) + 2; }
+    else held = !held;
+    sunoTapped = true; sunoUI();
     setTimeout(() => { if (document.activeElement === sf) { sf.blur(); window.focus(); } }, 600);
   }, 0));
   // In case Suno ever posts a "song ended" message, advance on it right away.
@@ -543,18 +597,61 @@
   addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
   addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("dragging"); take(e.dataTransfer.files); });
 
-  let idle; const wake = () => { document.body.classList.remove("idle"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add("idle"), 3000); };
-  // Taps and clicks wake the controls too (phones send no mouse movement).
-  ["mousemove", "pointerdown", "touchstart", "keydown"].forEach(ev => addEventListener(ev, wake, { passive: true })); wake();
+  // Auto-hide: never while a finger or mouse button is down on the controls, while they're being
+  // scrolled or dragged, or while the album picker is open on a phone. Phones wait a little longer.
+  let idle; const IDLE_MS = TOUCH ? 5000 : 3000;
+  const busy = () => holding || (TOUCH && document.activeElement && document.activeElement.tagName === "SELECT");
+  const wake = () => { document.body.classList.remove("idle"); clearTimeout(idle);
+    idle = setTimeout(function hide() { if (busy()) { idle = setTimeout(hide, 1000); return; } document.body.classList.add("idle"); }, IDLE_MS); };
+  // Taps and clicks wake the controls too (phones send no mouse movement). A tap on the bare art while
+  // the controls are showing hides them again (tap-to-toggle).
+  let downIdle = false, downAt = null;
+  addEventListener("pointerdown", e => { downIdle = document.body.classList.contains("idle"); downAt = [e.clientX, e.clientY];
+    holding = !!(e.target.closest && e.target.closest(".panel")); }, { capture: true, passive: true });
+  addEventListener("pointerup", e => {
+    holding = false; wake();
+    if (e.pointerType === "mouse" || downIdle || !downAt || tool || document.body.classList.contains("edit")) return;
+    if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 12 || (e.target.closest && e.target.closest(".panel, a, button, input, select, label"))) return;
+    clearTimeout(idle); document.body.classList.add("idle");
+  }, { passive: true });
+  addEventListener("pointercancel", () => { holding = false; wake(); }, { passive: true });
+  ["mousemove", "pointerdown", "touchstart", "touchmove", "keydown", "input", "change"].forEach(ev => addEventListener(ev, wake, { passive: true }));
+  document.addEventListener("scroll", wake, { capture: true, passive: true }); wake();
+  // Fullscreen: iPhone Safari can't make a page fullscreen (only videos), so the button hides there.
+  const fsEl = document.documentElement, canFS = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
+  function toggleFS() {
+    const d = document;
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else if (canFS) { const p = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl); if (p && p.catch) p.catch(() => {}); }
+  }
   addEventListener("keydown", e => {
     if (e.target.isContentEditable) return;
     const k = e.key.toLowerCase();
     if (k === "h") document.body.classList.toggle("hideui");
-    else if (k === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    else if (k === "f") toggleFS();
     else if (k === "e") { const on = document.body.classList.toggle("edit"); if (!on) { tool = null; document.querySelectorAll("#tools button").forEach(x => x.classList.remove("on")); } drawMarks(); }
     else if (e.code === "Space") { e.preventDefault(); $("play").click(); }
     else if (k === "m") setMute(!muted);
   });
+
+  // ---------- mobile (2026-12-01) ----------
+  document.body.classList.toggle("touch", TOUCH);
+  const setSmall = () => document.body.classList.toggle("small", isSmall()); setSmall(); addEventListener("resize", setSmall);
+  { const h = document.querySelectorAll(".panel > h3")[1];   // "Effects": tap to fold on small screens
+    if (h) h.addEventListener("click", e => { if (isSmall() && e.target === h) document.body.classList.toggle("fxopen"); }); }
+  { const b = document.createElement("button"); b.id = "fsBtn"; b.textContent = "⛶"; b.title = "Full screen (F)"; b.setAttribute("aria-label", "Full screen");
+    b.onclick = toggleFS; $("mute").after(b); if (!canFS) document.body.classList.add("nofs"); }
+  { const d = document.createElement("div"); d.id = "tapHint"; d.className = "hint";
+    d.textContent = "📱 No sound? Tap ▶ inside the Suno player — phones block autoplay. If a song ends silently, tap ▶ there again.";
+    $("sunoInfo").after(d); }
+  if (TOUCH) { const f = $("files"); if (f && f.closest("label")) f.closest("label").style.display = "none"; }   // drag-and-drop tools are for desktop
+  // iPhones and iPads ignore volume set by a page: hide the slider there (the device buttons work).
+  { const t = document.createElement("audio"); t.volume = .5; if (t.volume !== .5) { document.body.classList.add("novol"); $("volLabel").textContent = "Vol: use device buttons"; } }
+  // After picking an album, give focus back so auto-hide and the keys work again.
+  $("album").addEventListener("change", e => e.target.blur());
+  // Background clips: always muted and inline; if the phone blocked them (e.g. Low Power Mode), start them on the first tap.
+  vids.forEach(v => { v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute("webkit-playsinline", ""); });
+  addEventListener("pointerdown", () => { const v = vids[live]; if (queue.length && v && v.paused) v.play().catch(() => {}); }, { passive: true });
 
   load(); requestAnimationFrame(frame);
   if (window.CLIPS && CLIPS.length) setSequence(CLIPS, nameOf(CLIPS[0].src));
