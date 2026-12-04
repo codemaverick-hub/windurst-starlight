@@ -7,6 +7,8 @@
    - Ambience: generated in the browser (no files), per-city sound set, own volume.
    - Lock screen / media keys (Media Session): song, studio and art; play, pause, next, previous.
    - Keep screen awake (Wake Lock), Add-to-Home-Screen metadata, phone and tablet layout.
+   Added 2026-12-04: Starlight Celebration (December), sleep and focus timers, elemental day effects,
+   favorites, share links (?album=&song=), offline via sw.js.
    The studio sets window.VANA_CITY before loading this; the hub sets window.VANA_HUB = true. */
 (() => {
   "use strict";
@@ -396,4 +398,290 @@
   if (TOUCH) { const st = $("stage"); if (st) st.style.touchAction = "manipulation"; }
   // The clock is decorative for screen readers except on request.
   clock.setAttribute("aria-live", "off");
+  // ======================= added 2026-12-04 =======================
+  // Starlight Celebration season, sleep timer, focus timer, elemental day effects,
+  // favorites, share links, offline (sw.js). All per studio; the hub is untouched.
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + pad(s % 60); };
+  css(`
+  .vfx, .vday, .vflash { position: fixed; inset: 0; pointer-events: none; }
+  .vday { transition: background 6s, box-shadow 6s, opacity 3s; opacity: 0; }
+  body.vdayOn .vday { opacity: 1; }
+  .vflash { background: rgba(225, 215, 255, .0); transition: background .08s; }
+  .title .vtimers { margin-top: .3em; font-size: clamp(11px, .8vw, 15px); color: #e9dcc4; letter-spacing: .05em; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  .title .vtimers:empty { display: none; }
+  .title .vstar { color: #ffe6a8; }
+  #vTools { margin-top: 10px; }
+  #vTools > h3 { cursor: pointer; user-select: none; -webkit-user-select: none; margin: 4px 0 6px; }
+  #vTools > h3::after { content: " ▾"; } #vTools.shut > h3::after { content: " ▸"; } #vTools.shut > .vbody { display: none; }
+  #vTools .vrow { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  #vTools select { flex: 1; min-width: 0; }
+  #vTools .vnote { font-size: 11px; opacity: .75; line-height: 1.45; }
+  #vFavs { list-style: none; margin: 4px 0; padding: 0; max-height: 160px; overflow: auto; }
+  #vFavs li { cursor: pointer; padding: 5px 4px; border-radius: 6px; font-size: 13px; }
+  #vFavs li:hover { background: rgba(255,255,255,.07); } #vFavs li small { opacity: .6; }
+  #vFavs:empty::before { content: "Tap ♡ next to a song to save it here."; font-size: 11px; opacity: .65; }
+  #list li .vfav { float: right; padding: 0 6px; margin: -2px -4px -2px 6px; opacity: .55; cursor: pointer; font-size: 15px; line-height: 1.2; }
+  #list li .vfav.on { opacity: 1; color: #ff9db0; }
+  @media (pointer: coarse) { #list li .vfav { padding: 4px 10px; font-size: 18px; } #vTools > h3 { padding: 10px 0; } #vFavs li { padding: 9px 6px; font-size: 14px; } }
+  .vtoast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(12,14,28,.92); color: #f1e6d0;
+            padding: 9px 16px; border-radius: 20px; font-size: 14px; z-index: 99; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  .vtoast.show { opacity: 1; }
+  `);
+  const toast = (() => { const t = document.createElement("div"); t.className = "vtoast"; document.body.appendChild(t); let h;
+    return s => { t.textContent = s; t.classList.add("show"); clearTimeout(h); h = setTimeout(() => t.classList.remove("show"), 2600); }; })();
+
+  // ---------- Starlight Celebration (FFXI's December festival) ----------
+  // In game it runs about Dec 16-31 in San d'Oria, Bastok and Windurst (BG-Wiki: Starlight Celebration Guide):
+  // Smilebringers, presents, nation trees and wreaths, Dream Bells, snow motifs. Here: December only,
+  // twinkling stars everywhere, soft snow in the three nations and Jeuno, a badge and a "Dream bells" sound.
+  const today = new Date(), STARLIGHT = today.getMonth() === 11, STAR_FEST = STARLIGHT && today.getDate() >= 16;
+  const STAR_SNOW = ["sandoria", "bastok", "windurst", "jeuno"].includes(CITY);
+
+  // ---------- extra panel section ----------
+  const tools = document.createElement("div"); tools.id = "vTools";
+  tools.innerHTML = `<h3>Timers, favorites &amp; share</h3><div class="vbody">
+    <div class="vrow"><select id="vSleep" aria-label="Sleep timer"><option value="0">🌙 Sleep timer: off</option>
+      <option value="15">🌙 Fade out in 15 min</option><option value="30">🌙 Fade out in 30 min</option><option value="60">🌙 Fade out in 60 min</option><option value="90">🌙 Fade out in 90 min</option></select></div>
+    <div class="vrow"><button id="vFocus" aria-pressed="false">⏳ Focus 25 / 5</button><button id="vShare">🔗 Share this song</button></div>
+    <div class="vrow"><label><input id="vDayFx" type="checkbox"> Elemental day effects</label>${STARLIGHT ? `<label><input id="vStar" type="checkbox"> ✦ Starlight</label>` : ""}</div>
+    <h3 style="margin:8px 0 2px;cursor:default">♥ Favorites</h3><ul id="vFavs"></ul>
+    <div class="vnote">Focus: 25 min work, 5 min break, with a chime that changes with the Vana'diel day. The sleep timer fades the music and ambience, then stops them (a Suno stream stops without fading).</div>
+  </div>`;
+  box.after(tools);
+  if (store.get("toolsShut", small())) tools.classList.add("shut");
+  tools.querySelector("h3").addEventListener("click", () => { tools.classList.toggle("shut"); store.set("toolsShut", tools.classList.contains("shut")); });
+  const timers = document.createElement("div"); timers.className = "vtimers"; if (titleEl) titleEl.appendChild(timers);
+
+  // ---------- chimes (focus timer) ----------
+  function bell(f, t, a) {
+    [[1, a], [2.76, a * .25], [5.4, a * .1]].forEach(([m, aa]) => {
+      const o = ctx.createOscillator(), e = ctx.createGain(); o.frequency.value = f * m;
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(aa, t + .005); e.gain.exponentialRampToValueAtTime(.0005, t + 2.6 / m);
+      o.connect(e); e.connect(ctx.destination); o.start(t); o.stop(t + 2.7);
+    });
+  }
+  function chime(kind) {
+    audioCtx(); if (ctx.state !== "running") ctx.resume();
+    const base = [392, 349.2, 440, 493.9, 523.3, 587.3, 659.3, 329.6][vanaNow().day], t = ctx.currentTime + .05;   // each weekday has its own key note
+    (kind === "break" ? [1, 1.25, 1.5] : [1.5, 1.25, 1]).forEach((m, i) => bell(base * m, t + i * .38, .22));
+  }
+
+  // ---------- focus timer ----------
+  let focus = null;   // { phase: "focus" | "break", end }
+  const focusBtn = $("vFocus");
+  function setFocus(f) { focus = f; focusBtn.classList.toggle("on", !!f); focusBtn.setAttribute("aria-pressed", !!f); focusBtn.textContent = f ? "⏹ Stop focus" : "⏳ Focus 25 / 5"; tickTimers(); }
+  focusBtn.addEventListener("click", () => { if (focus) return setFocus(null); chime("focus"); setFocus({ phase: "focus", end: Date.now() + 25 * 6e4 }); });
+
+  // ---------- sleep timer ----------
+  const sleepEl = $("vSleep"); let sleepEnd = 0, fading = false;
+  sleepEl.addEventListener("change", () => { sleepEnd = +sleepEl.value ? Date.now() + sleepEl.value * 6e4 : 0; tickTimers(); if (sleepEnd) toast("Sleep timer: " + sleepEl.value + " min"); });
+  function sleepNow() {
+    if (fading) return; fading = true; sleepEnd = 0; sleepEl.value = "0";
+    const a = $("audio"), v0 = a ? a.volume : 1, STEPS = 20; let k = 0;
+    if (master) master.gain.setTargetAtTime(0, ctx.currentTime, 4);
+    const iv = setInterval(() => {
+      k++; if (a) a.volume = Math.max(0, v0 * (1 - k / STEPS));
+      if (k < STEPS) return; clearInterval(iv);
+      if (musicPlaying()) $("play")?.click();            // pauses an MP3, stops a Suno stream
+      Object.keys(running).forEach(stopSound); paint();   // remembered sounds stay remembered
+      if (lock) { lock.release(); lock = null; } wakeEl.checked = false;   // let the screen sleep (saved setting unchanged)
+      setTimeout(() => { if (a) a.volume = v0; if (master) master.gain.setTargetAtTime(volEl.value * volEl.value, ctx.currentTime, .05); fading = false; }, 3000);
+      mediaState();
+    }, 1000);
+  }
+
+  function tickTimers() {
+    const now = Date.now(), parts = [];
+    if (focus && now >= focus.end) {
+      const brk = focus.phase === "focus"; chime(brk ? "break" : "focus");
+      focus = { phase: brk ? "break" : "focus", end: now + (brk ? 5 : 25) * 6e4 };
+      toast(brk ? "☕ Break: 5 minutes" : "⏳ Back to focus: 25 minutes");
+    }
+    if (focus) parts.push(focus.phase === "focus" ? `⏳ Focus ${mmss(focus.end - now)}` : `☕ Break ${mmss(focus.end - now)}`);
+    if (sleepEnd && now >= sleepEnd) sleepNow();
+    if (sleepEnd) parts.push(`🌙 Sleep ${mmss(sleepEnd - now)}`);
+    if (STARLIGHT && starOn()) parts.push(`<span class="vstar">✦ ${STAR_FEST ? "Starlight Celebration" : "Starlight Celebration · from Dec 16"}</span>`);
+    const html = parts.join(" · "); if (timers.innerHTML !== html) timers.innerHTML = html;
+  }
+  setInterval(tickTimers, 1000);
+
+  // ---------- elemental day effects + Starlight decorations ----------
+  // One soft effect per Vana'diel weekday (a day lasts 57.6 real minutes):
+  // Fire embers, Earth dust, Water rain, Wind leaves, Ice frost, Lightning far flashes, Light glow, Dark motes.
+  const dayFxEl = $("vDayFx"), starEl = $("vStar");
+  const starOn = () => !!(starEl && starEl.checked);
+  dayFxEl.checked = store.get("dayfx", true);
+  if (starEl) starEl.checked = store.get("star" + today.getFullYear(), true);
+  const dayLayer = document.createElement("div"); dayLayer.className = "vday";
+  const flash = document.createElement("div"); flash.className = "vflash";
+  const cv = document.createElement("canvas"); cv.className = "vfx"; const g2 = cv.getContext("2d");
+  light.after(dayLayer); dayLayer.after(flash); flash.after(cv);
+  const DAY_LOOK = [   // [layer background, inset glow]
+    ["radial-gradient(ellipse at 50% 110%, rgba(255,120,50,.22), transparent 60%)", ""],
+    ["radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(120,90,40,.22))", ""],
+    ["linear-gradient(180deg, rgba(90,130,200,.10), rgba(40,60,120,.12))", ""],
+    ["linear-gradient(90deg, rgba(120,200,150,.06), transparent 40%)", ""],
+    ["radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(200,230,255,.30))", "inset 0 0 90px rgba(220,240,255,.35)"],
+    ["linear-gradient(180deg, rgba(150,110,220,.10), transparent 50%)", ""],
+    ["radial-gradient(ellipse at 50% -10%, rgba(255,235,180,.28), transparent 60%)", ""],
+    ["radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(20,10,40,.40))", ""],
+  ];
+  let pts = [], curDay = -1, W = 0, H = 0, DPR = 1, nextFlash = 0;
+  function sizeCanvas() { DPR = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g2.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  addEventListener("resize", sizeCanvas); sizeCanvas();
+  const rnd = (a, b) => a + R() * (b - a);
+  function spawn(kind) {
+    const p = { kind, x: rnd(0, W), y: rnd(0, H), a: rnd(.3, 1), t: R() * 6.28 };
+    if (kind === "ember") Object.assign(p, { y: rnd(H * .6, H + 20), vx: rnd(-.15, .15), vy: rnd(-.5, -.2), r: rnd(1, 2.2) });
+    if (kind === "dust") Object.assign(p, { vx: rnd(-.08, .08), vy: rnd(-.05, .05), r: rnd(.8, 1.8) });
+    if (kind === "rain") Object.assign(p, { y: rnd(-H, 0), vx: -1.2, vy: rnd(9, 13), r: rnd(10, 18) });
+    if (kind === "leaf") Object.assign(p, { x: rnd(-W * .3, 0), vx: rnd(.6, 1.4), vy: rnd(.1, .4), r: rnd(3, 5) });
+    if (kind === "mote") Object.assign(p, { vx: rnd(-.06, .06), vy: rnd(-.12, -.03), r: rnd(1, 2.4) });
+    if (kind === "snow") Object.assign(p, { y: rnd(-H, 0), vx: rnd(-.2, .2), vy: rnd(.3, .8), r: rnd(1, 2.6) });
+    if (kind === "star") Object.assign(p, { y: rnd(0, H * .55), r: rnd(1.5, 3.2), tw: rnd(.6, 1.6) });
+    return p;
+  }
+  function plan() {   // which particles, how many (fewer on phones)
+    const n = small() ? .5 : 1, want = [];
+    if (dayFxEl.checked && !REDUCED) {
+      const d = vanaNow().day;
+      const dp = [["ember", 26], ["dust", 34], ["rain", 70], ["leaf", 9], ["mote", 14], null, ["mote", 22], ["mote", 18]][d]; if (dp) want.push(dp);
+    }
+    if (starOn() && !REDUCED) { want.push(["star", 26]); if (STAR_SNOW) want.push(["snow", 60]); }
+    pts = []; want.forEach(([k, c]) => { for (let i = 0; i < Math.round(c * n); i++) pts.push(spawn(k)); });
+  }
+  const MOTE = ["", "", "", "", "rgba(225,240,255,", "", "rgba(255,240,200,", "rgba(190,160,255,"];
+  function applyDay(force) {
+    const d = vanaNow().day; if (d === curDay && !force) return; curDay = d;
+    document.body.classList.toggle("vdayOn", dayFxEl.checked);
+    dayLayer.style.background = DAY_LOOK[d][0]; dayLayer.style.boxShadow = DAY_LOOK[d][1];
+    nextFlash = performance.now() + rnd(8e3, 25e3); plan();
+  }
+  let last = 0, skip = 0;
+  function draw(now) {
+    requestAnimationFrame(draw);
+    if (document.hidden) return;
+    if (TOUCH && (skip ^= 1)) return;   // 30 fps on phones and tablets
+    const dt = Math.min(3, (now - last) / 16.7 || 1); last = now;
+    if (dayFxEl.checked && !REDUCED && curDay === 5 && now > nextFlash) {   // Lightningday: a faint far flash, sometimes doubled
+      flash.style.background = "rgba(225,215,255,.16)"; setTimeout(() => flash.style.background = "rgba(225,215,255,0)", 90);
+      if (R() < .5) setTimeout(() => { flash.style.background = "rgba(225,215,255,.10)"; setTimeout(() => flash.style.background = "rgba(225,215,255,0)", 70); }, 220);
+      nextFlash = now + rnd(25e3, 70e3);
+    }
+    g2.clearRect(0, 0, W, H); if (!pts.length) return;
+    for (const p of pts) {
+      p.t += .02 * dt; p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
+      if (p.kind === "leaf") { p.y += Math.sin(p.t * 2) * .6; if (p.x > W + 20) Object.assign(p, spawn("leaf")); }
+      else if (p.kind === "ember" && p.y < H * .25) Object.assign(p, spawn("ember"));
+      else if ((p.kind === "rain" || p.kind === "snow") && p.y > H + 20) Object.assign(p, spawn(p.kind), { y: -20 });
+      else if ((p.kind === "dust" || p.kind === "mote") && (p.y < -10 || p.x < -10 || p.x > W + 10)) Object.assign(p, spawn(p.kind), { y: H + 5 });
+      if (p.kind === "rain") { g2.strokeStyle = "rgba(180,205,255,.22)"; g2.lineWidth = 1; g2.beginPath(); g2.moveTo(p.x, p.y); g2.lineTo(p.x + p.vx * 2, p.y - p.r); g2.stroke(); continue; }
+      if (p.kind === "leaf") { g2.save(); g2.translate(p.x, p.y); g2.rotate(p.t * 1.5); g2.fillStyle = "rgba(120,190,110,.55)"; g2.beginPath(); g2.ellipse(0, 0, p.r, p.r * .45, 0, 0, 6.29); g2.fill(); g2.restore(); continue; }
+      if (p.kind === "star") {   // four-point twinkle
+        const k = .35 + .65 * Math.abs(Math.sin(p.t * p.tw)), r = p.r * (1 + k);
+        g2.fillStyle = `rgba(255,236,180,${(.55 * k).toFixed(2)})`; g2.beginPath();
+        g2.moveTo(p.x, p.y - r * 2); g2.lineTo(p.x + r * .35, p.y - r * .35); g2.lineTo(p.x + r * 2, p.y); g2.lineTo(p.x + r * .35, p.y + r * .35);
+        g2.lineTo(p.x, p.y + r * 2); g2.lineTo(p.x - r * .35, p.y + r * .35); g2.lineTo(p.x - r * 2, p.y); g2.lineTo(p.x - r * .35, p.y - r * .35); g2.fill(); continue;
+      }
+      const flick = .6 + .4 * Math.sin(p.t * 3);
+      g2.fillStyle = p.kind === "ember" ? `rgba(255,${150 + (flick * 60 | 0)},80,${(.7 * p.a * flick).toFixed(2)})`
+        : p.kind === "dust" ? `rgba(230,200,140,${(.35 * p.a).toFixed(2)})`
+        : p.kind === "snow" ? `rgba(245,248,255,${(.7 * p.a).toFixed(2)})`
+        : `${MOTE[curDay] || "rgba(255,255,255,"}${(.5 * p.a * flick).toFixed(2)})`;
+      g2.beginPath(); g2.arc(p.x, p.y, p.r, 0, 6.29); g2.fill();
+    }
+  }
+  dayFxEl.addEventListener("change", () => { store.set("dayfx", dayFxEl.checked); applyDay(true); });
+  if (starEl) starEl.addEventListener("change", () => { store.set("star" + today.getFullYear(), starEl.checked); plan(); tickTimers(); });
+  applyDay(true); setInterval(applyDay, 5000); requestAnimationFrame(draw); tickTimers();
+
+  // Starlight "Dream bells" ambience: a soft jingle shimmer and a slow bell melody (December only).
+  if (STARLIGHT) {
+    GEN.bells = () => {
+      const g = gain(.2), notes = [659.3, 784, 880, 987.8, 1174.7, 1318.5]; let next = 0;
+      const iv = setInterval(() => {
+        const t = ctx.currentTime + .02;
+        if (R() < .25) for (let i = 0; i < 4 + (R() * 5 | 0); i++) {   // jingle: tiny bright bursts
+          const s = ctx.createBufferSource(); s.buffer = bufs.white || (bufs.white = noiseBuf("white"));
+          const bp = filt("bandpass", 6000 + R() * 3000, 8), e = gain(0); s.connect(bp); bp.connect(e); e.connect(g);
+          const tt = t + i * (.05 + R() * .04); e.gain.setValueAtTime(.5, tt); e.gain.exponentialRampToValueAtTime(.001, tt + .08); s.start(tt, R() * 2, .1);
+        }
+        if (ctx.currentTime < next) return; next = ctx.currentTime + 2.5 + R() * 4;
+        const f = notes[R() * notes.length | 0];
+        [[1, .22], [2.76, .06], [5.4, .02]].forEach(([m, a]) => { const o = ctx.createOscillator(), e = gain(0); o.frequency.value = f * m;
+          e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(a, t + .005); e.gain.exponentialRampToValueAtTime(.0005, t + 3 / m); o.connect(e); e.connect(g); o.start(t); o.stop(t + 3.2); });
+      }, 250);
+      return { out: g, stop() { clearInterval(iv); } };
+    };
+    const b = document.createElement("button"); b.dataset.k = "bells"; b.setAttribute("aria-pressed", "false"); b.textContent = "🔔 Dream bells";
+    box.querySelector(".vsounds").appendChild(b); buttons.push(b);
+    b.addEventListener("click", () => { running.bells ? stopSound("bells") : startSound("bells"); on.bells = !!running.bells; store.set(CITY + ":amb", on); paint(); });
+    SOUNDS.push(["bells", b.textContent]);   // so a remembered "bells" comes back on the first tap
+  }
+
+  // ---------- favorites ----------
+  // Saved per studio: album + song number + name. ♡ on each song in the list; tap a favorite to play it.
+  const albumEl = $("album"), listEl = $("list");
+  const favKey = CITY + ":favs"; let favs = store.get(favKey, []);
+  const isFav = (a, i) => favs.some(f => f.a === a && f.i === i);
+  function playSong(album, i) {
+    if (albumEl && albumEl.value !== album && [...albumEl.options].some(o => o.value === album)) { albumEl.value = album; albumEl.dispatchEvent(new Event("change")); }
+    const li = listEl && listEl.children[i]; if (li) li.click();
+  }
+  function hearts() {
+    if (!listEl || !albumEl) return;
+    [...listEl.children].forEach((li, i) => {
+      if (li.querySelector(".vfav")) return;
+      const s = document.createElement("span"); s.className = "vfav"; s.setAttribute("role", "button");
+      const set = () => { const o = isFav(albumEl.value, i); s.textContent = o ? "♥" : "♡"; s.classList.toggle("on", o); s.title = o ? "Remove from favorites" : "Add to favorites"; };
+      set();
+      s.addEventListener("click", e => {
+        e.stopPropagation(); const a = albumEl.value;
+        if (isFav(a, i)) favs = favs.filter(f => !(f.a === a && f.i === i));
+        else favs.push({ a, i, n: li.firstChild ? li.firstChild.textContent : "Song " + (i + 1) });
+        store.set(favKey, favs); set(); drawFavs();
+      });
+      li.appendChild(s);
+    });
+  }
+  function drawFavs() {
+    const ul = $("vFavs"); ul.innerHTML = "";
+    favs.forEach(f => { const li = document.createElement("li"); const side = (f.a.match(/\(([^)]+)\)/) || [])[1];
+      li.innerHTML = `♥ ${f.n.replace(/&/g, "&amp;").replace(/</g, "&lt;")} <small>· ${(side || f.a).replace(/</g, "&lt;")}</small>`;
+      li.title = f.a; li.addEventListener("click", () => playSong(f.a, f.i)); ul.appendChild(li); });
+  }
+  if (listEl) new MutationObserver(hearts).observe(listEl, { childList: true });
+  hearts(); drawFavs();
+
+  // ---------- share links ----------
+  // ?album=<album>&song=<n> (plus the resident's ?skin=). Opening one picks the album and puts the song on Play.
+  const curIndex = () => listEl ? [...listEl.children].findIndex(li => li.classList.contains("on")) : -1;
+  $("vShare").addEventListener("click", async () => {
+    const p = new URLSearchParams(location.search), i = curIndex();
+    if (albumEl) p.set("album", albumEl.value); if (i >= 0) p.set("song", i + 1); else p.delete("song");
+    const url = location.origin + location.pathname + "?" + p.toString();
+    const name = i >= 0 ? listEl.children[i].firstChild.textContent : (albumEl ? albumEl.value : studioName());
+    try { if (navigator.share && TOUCH) { await navigator.share({ title: name + " · " + studioName(), url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { prompt("Copy this link:", url); }
+  });
+  (() => {
+    const p = new URLSearchParams(location.search), a = p.get("album"), n = parseInt(p.get("song"), 10);
+    if (!a || !albumEl || ![...albumEl.options].some(o => o.value === a)) return;
+    if (albumEl.value !== a) { albumEl.value = a; albumEl.dispatchEvent(new Event("change")); }
+    const li = n > 0 && listEl && listEl.children[n - 1]; if (!li) return;
+    const name = li.firstChild.textContent;
+    const now = $("now"); if (now) now.innerHTML = `♪ shared song — <b>${name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</b> — press ▶ Play`;
+    // The first ▶ Play plays the shared song (a tap is needed before sound can start).
+    const first = e => {
+      if (!(e.target instanceof Element) || !e.target.closest("#play")) return;
+      document.removeEventListener("click", first, true);
+      if (curIndex() >= 0) return; e.stopImmediatePropagation(); e.preventDefault(); listEl.children[n - 1].click();
+    };
+    document.addEventListener("click", first, true);
+  })();
+
+  // ---------- offline: sw.js keeps the page, scripts and art for the next visit ----------
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+    addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 })();
