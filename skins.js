@@ -12,17 +12,18 @@ window.SKINS = {
   default: { name: "Perih Vashai", era: "present" },
   shantotto: {
     name: "Shantotto", era: "present", aliases: ["alt"],
-    still: "art/shantotto-treehouse.jpg",
+    still: "art/shantotto-treehouse-v2.jpg",
     clips: [],
     fx: {
       match: /shantotto-treehouse/i,
       aspect: 1672 / 941,
       fx: {
         emit: [
-          { t: "steam", x: .470, y: .505, s: .7, a: .8 },   // tea cup (the still has no steam motion)
-          { t: "glow",  x: .605, y: .120, s: .9, a: .55 },  // hanging lantern
-          { t: "glow",  x: .036, y: .720, s: .9, a: .55 },  // floor lantern, left
-          { t: "glow",  x: .914, y: .074, s: .5, a: .3 },   // moon
+          { t: "steam", x: .466, y: .505, s: .7, a: .8 },   // tea cup (the still has no steam motion)
+          { t: "glow",  x: .605, y: .115, s: .9, a: .55 },  // hanging lantern
+          { t: "glow",  x: .036, y: .730, s: .9, a: .55 },  // floor lantern, left
+          { t: "glow",  x: .063, y: .115, s: .5, a: .5 },   // staff crystal
+          { t: "glow",  x: .912, y: .075, s: .5, a: .3 },   // moon
         ],
         rain: [],
       },
@@ -54,17 +55,17 @@ window.SKINS = {
   },
   starsibyl: {
     name: "Star Sibyl", era: "present",
-    still: "art/star-sibyl-treehouse.jpg",
+    still: "art/star-sibyl-treehouse-v2.jpg",
     clips: [],
     fx: {
       match: /star-sibyl-treehouse/i,
       aspect: 1672 / 941,
       fx: {
         emit: [
-          { t: "steam", x: .469, y: .570, s: .7, a: .8 },   // tea cup (the still has no steam motion)
-          { t: "glow",  x: .605, y: .120, s: .9, a: .55 },  // hanging lantern
-          { t: "glow",  x: .036, y: .720, s: .9, a: .55 },  // floor lantern, left
-          { t: "glow",  x: .914, y: .074, s: .5, a: .3 },   // moon
+          { t: "steam", x: .470, y: .560, s: .7, a: .8 },   // tea cup (the still has no steam motion)
+          { t: "glow",  x: .605, y: .115, s: .9, a: .55 },  // hanging lantern
+          { t: "glow",  x: .036, y: .730, s: .9, a: .55 },  // floor lantern, left
+          { t: "glow",  x: .912, y: .075, s: .5, a: .3 },   // moon
         ],
         rain: [],
       },
@@ -75,17 +76,59 @@ window.SKINS = {
   },
   apururu: {
     name: "Apururu", era: "present",
-    still: "art/apururu-treehouse.jpg",
+    still: "art/apururu-treehouse-v2.jpg",
     clips: [],
     fx: {
       match: /apururu-treehouse/i,
       aspect: 1672 / 941,
       fx: {
         emit: [
-          { t: "steam", x: .455, y: .500, s: .7, a: .8 },   // tea cup (the still has no steam motion)
-          { t: "glow",  x: .605, y: .120, s: .9, a: .55 },  // hanging lantern
-          { t: "glow",  x: .036, y: .720, s: .9, a: .55 },  // floor lantern, left
-          { t: "glow",  x: .914, y: .074, s: .5, a: .3 },   // moon
+          { t: "steam", x: .462, y: .545, s: .7, a: .8 },   // tea cup (the still has no steam motion)
+          { t: "glow",  x: .605, y: .115, s: .9, a: .55 },  // hanging lantern
+          { t: "glow",  x: .036, y: .730, s: .9, a: .55 },  // floor lantern, left
+          { t: "glow",  x: .912, y: .075, s: .5, a: .3 },   // moon
+        ],
+        rain: [],
+      },
+      settings: { dust: 30, embers: 28, snow: 0 },
+      metal: { settings: { dust: 35, embers: 40 }, glow: 1.2 },
+      dreams: { settings: { dust: 16, embers: 60 }, glow: .8 },
+    },
+  },
+  kupipi: {
+    name: "Kupipi", era: "present",
+    still: "art/kupipi-treehouse.jpg",
+    clips: [],
+    fx: {
+      match: /kupipi-treehouse/i,
+      aspect: 1672 / 941,
+      fx: {
+        emit: [
+          { t: "steam", x: .470, y: .525, s: .7, a: .8 },   // tea cup (the still has no steam motion)
+          { t: "glow",  x: .605, y: .115, s: .9, a: .55 },  // hanging lantern
+          { t: "glow",  x: .036, y: .730, s: .9, a: .55 },  // floor lantern, left
+          { t: "glow",  x: .912, y: .075, s: .5, a: .3 },   // moon
+        ],
+        rain: [],
+      },
+      settings: { dust: 30, embers: 28, snow: 0 },
+      metal: { settings: { dust: 35, embers: 40 }, glow: 1.2 },
+      dreams: { settings: { dust: 16, embers: 60 }, glow: .8 },
+    },
+  },
+  romaa: {
+    name: "Romaa Mihgo", era: "past",
+    still: "art/romaa-treehouse.jpg",
+    clips: [],
+    fx: {
+      match: /romaa-treehouse/i,
+      aspect: 1672 / 941,
+      fx: {
+        emit: [
+          { t: "steam", x: .486, y: .445, s: .7, a: .8 },   // tea cup (the still has no steam motion)
+          { t: "glow",  x: .605, y: .115, s: .9, a: .55 },  // hanging lantern
+          { t: "glow",  x: .036, y: .730, s: .9, a: .55 },  // floor lantern, left
+          { t: "glow",  x: .912, y: .075, s: .5, a: .3 },   // moon
         ],
         rain: [],
       },
