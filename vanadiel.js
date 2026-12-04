@@ -483,7 +483,8 @@
     const iv = setInterval(() => {
       k++; if (a) a.volume = Math.max(0, v0 * (1 - k / STEPS));
       if (k < STEPS) return; clearInterval(iv);
-      if (musicPlaying()) $("play")?.click();            // pauses an MP3, stops a Suno stream
+      if (a && a.getAttribute("src") && !a.paused) a.pause();   // an MP3
+      else if (musicPlaying()) $("play")?.click();             // a Suno stream: stop it
       Object.keys(running).forEach(stopSound); paint();   // remembered sounds stay remembered
       if (lock) { lock.release(); lock = null; } wakeEl.checked = false;   // let the screen sleep (saved setting unchanged)
       setTimeout(() => { if (a) a.volume = v0; if (master) master.gain.setTargetAtTime(volEl.value * volEl.value, ctx.currentTime, .05); fading = false; }, 3000);
@@ -626,8 +627,10 @@
   const favKey = CITY + ":favs"; let favs = store.get(favKey, []);
   const isFav = (a, i) => favs.some(f => f.a === a && f.i === i);
   function playSong(album, i) {
-    if (albumEl && albumEl.value !== album && [...albumEl.options].some(o => o.value === album)) { albumEl.value = album; albumEl.dispatchEvent(new Event("change")); }
-    const li = listEl && listEl.children[i]; if (li) li.click();
+    const go = () => { const li = listEl && listEl.children[i]; if (li) li.click(); };
+    // A new album checks which songs have their MP3 on the server first; give that a moment.
+    if (albumEl && albumEl.value !== album && [...albumEl.options].some(o => o.value === album)) { albumEl.value = album; albumEl.dispatchEvent(new Event("change")); setTimeout(go, 900); }
+    else go();
   }
   function hearts() {
     if (!listEl || !albumEl) return;
